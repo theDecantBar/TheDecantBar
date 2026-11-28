@@ -171,7 +171,7 @@ function Products() {
     pageSubtitle =
       "Rare, artisanal formulations crafted with opulent raw ingredients and uncompromising artistic freedom.";
   } else if (category && category.toLowerCase() === "designer") {
-    pageTitle = "Designer Icons";
+    pageTitle = "Designer Fragrances";
     pageSubtitle =
       "The pinnacle of high-fashion luxury scent craft from Tom Ford, Dior, YSL, Chanel, and more.";
   } else if (category && category.toLowerCase().includes("middle")) {

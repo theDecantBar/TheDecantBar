@@ -213,10 +213,7 @@ export default function Account() {
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-[#11110f] text-[#c6a15b]">
             <User size={28} strokeWidth={1.5} />
           </div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-[#c6a15b]">
-            Client Portal
-          </p>
-          <h1 className="mt-2 font-display text-3xl sm:text-4xl text-[#f4efe6]">
+          <h1 className="font-display text-3xl sm:text-4xl text-[#f4efe6]">
             Sign In Required
           </h1>
           <p className="mt-4 text-xs text-[#8e8a82]">
@@ -246,14 +243,13 @@ export default function Account() {
       {/* Header bar */}
       <div className="flex flex-col md:flex-row md:items-end justify-between border-b border-white/10 pb-8 gap-4">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-[#c6a15b]">
-            Client Portal
-          </p>
-          <h1 className="mt-1 font-display text-3xl sm:text-5xl text-[#f4efe6]">
-            Welcome, {user?.fullName || "Member"}
+          <h1 className="font-display text-3xl sm:text-5xl text-[#f4efe6]">
+            Welcome, {user?.fullName || (user?.isAdmin ? "Owner" : "Member")}
           </h1>
           <p className="mt-2 text-xs text-[#8e8a82]">
-            {user?.email} · Member of The Decant Bar
+            {user?.isAdmin
+              ? `${user?.email} · Store Owner & Admin`
+              : `${user?.email} · Member of The Decant Bar`}
           </p>
         </div>
 
@@ -274,19 +270,19 @@ export default function Account() {
             {user?.isAdmin && (
               <Link
                 to="/admin"
-                className="rounded-2xl flex items-center justify-between gap-3 px-4 py-3 text-xs uppercase tracking-wider font-semibold transition border border-[#c6a15b]/40 bg-[#c6a15b]/10 text-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f]"
+                className="rounded-2xl shrink-0 whitespace-nowrap flex items-center justify-between gap-3 px-4 py-3 text-xs uppercase tracking-wider font-semibold transition border border-[#c6a15b]/40 bg-[#c6a15b]/10 text-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f]"
               >
                 <div className="flex items-center gap-3">
-                  <ShieldCheck size={16} />
+                  <ShieldCheck size={16} className="shrink-0" />
                   <span>Admin Control Hub</span>
                 </div>
-                <ArrowRight size={14} />
+                <ArrowRight size={14} className="shrink-0" />
               </Link>
             )}
 
             <button
               onClick={() => setActiveTab("orders")}
-              className={`rounded-2xl flex items-center gap-3 px-4 py-3 text-xs uppercase tracking-wider font-medium transition cursor-pointer border text-left whitespace-nowrap ${
+              className={`rounded-2xl shrink-0 flex items-center gap-3 px-4 py-3 text-xs uppercase tracking-wider font-medium transition cursor-pointer border text-left whitespace-nowrap ${
                 activeTab === "orders"
                   ? "border-[#c6a15b] bg-[#c6a15b]/10 text-[#f4efe6]"
                   : "border-white/10 bg-[#171715] text-[#8e8a82] hover:text-[#f4efe6] hover:border-white/20"
@@ -303,7 +299,7 @@ export default function Account() {
 
             <button
               onClick={() => setActiveTab("profile")}
-              className={`rounded-2xl flex items-center gap-3 px-4 py-3 text-xs uppercase tracking-wider font-medium transition cursor-pointer border text-left whitespace-nowrap ${
+              className={`rounded-2xl shrink-0 flex items-center gap-3 px-4 py-3 text-xs uppercase tracking-wider font-medium transition cursor-pointer border text-left whitespace-nowrap ${
                 activeTab === "profile"
                   ? "border-[#c6a15b] bg-[#c6a15b]/10 text-[#f4efe6]"
                   : "border-white/10 bg-[#171715] text-[#8e8a82] hover:text-[#f4efe6] hover:border-white/20"
@@ -315,7 +311,7 @@ export default function Account() {
 
             <button
               onClick={() => setActiveTab("security")}
-              className={`rounded-2xl flex items-center gap-3 px-4 py-3 text-xs uppercase tracking-wider font-medium transition cursor-pointer border text-left whitespace-nowrap ${
+              className={`rounded-2xl shrink-0 flex items-center gap-3 px-4 py-3 text-xs uppercase tracking-wider font-medium transition cursor-pointer border text-left whitespace-nowrap ${
                 activeTab === "security"
                   ? "border-[#c6a15b] bg-[#c6a15b]/10 text-[#f4efe6]"
                   : "border-white/10 bg-[#171715] text-[#8e8a82] hover:text-[#f4efe6] hover:border-white/20"
