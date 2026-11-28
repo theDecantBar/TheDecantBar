@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import ArrowFillButton from "../ui/arrow-fill-button";
+import { SquashAddButton } from "../common/MotionButtons";
 import { 
   ArrowUpRight, 
   ChevronRight, 
@@ -377,16 +378,16 @@ export default function HeroViralDrawer() {
 
               {/* Add to Bag and View Product Page Buttons */}
               <div className="flex flex-col sm:flex-row items-center gap-3">
-                <button
-                  type="button"
+                <SquashAddButton
                   onClick={handleAddToCart}
-                  className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-[#d7b84c] text-[#12110f] font-semibold text-xs tracking-wider uppercase flex items-center justify-center gap-2 hover:bg-[#e4c965] transition-all cursor-pointer"
+                  feedbackActive={addedNotice}
+                  className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-[#d7b84c] text-[#12110f] font-semibold text-xs tracking-wider uppercase flex items-center justify-center gap-2 hover:bg-[#e4c965] transition-colors cursor-pointer"
                 >
                   <ShoppingBag size={14} />
                   <span>
                     {addedNotice ? "Added to Bag ✓" : `Add ${selectedSize} Decant (₹${currentFragrance.pricing[selectedSize].price})`}
                   </span>
-                </button>
+                </SquashAddButton>
 
                 <button
                   type="button"

@@ -1,9 +1,11 @@
 
 import { useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Minus, Bell, Star } from "lucide-react";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { Plus, Minus, Bell, Star, Check } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useCart } from "../../context/CartContext";
+import { useWishlist } from "../../context/WishlistContext";
+import { SquashAddButton, WishlistButton } from "../common/MotionButtons";
 import ProductImage from "../common/ProductImage";
 
 function ProductCard({ product }) {
@@ -11,6 +13,9 @@ function ProductCard({ product }) {
   const navigate = useNavigate();
 
   const { cartItems, addToCart, updateQuantity } = useCart();
+  const { isWishlisted, toggleWishlist } = useWishlist();
+  const wishlisted = isWishlisted(product.id);
+  const [justAdded, setJustAdded] = useState(false);
 
   const [selectedVariantId, setSelectedVariantId] = useState(
     () => product.variants?.[0]?.id ?? null
@@ -81,7 +86,11 @@ function ProductCard({ product }) {
 
     if (!selectedVariant || isSoldOut) return;
 
-    addToCart(product, selectedVariant, 1);
+    const added = addToCart(product, selectedVariant, 1);
+    if (added) {
+      setJustAdded(true);
+      setTimeout(() => setJustAdded(false), 950);
+    }
   };
 
   const handleIncreaseQuantity = (event) => {
@@ -90,7 +99,11 @@ function ProductCard({ product }) {
 
     if (!selectedVariant || isSoldOut) return;
 
-    addToCart(product, selectedVariant, 1);
+    const added = addToCart(product, selectedVariant, 1);
+    if (added) {
+      setJustAdded(true);
+      setTimeout(() => setJustAdded(false), 650);
+    }
   };
 
   const handleDecreaseQuantity = (event) => {
@@ -158,10 +171,23 @@ function ProductCard({ product }) {
             loading="lazy"
           >
             {(isSoldOut || allSoldOut) && (
-              <div className="absolute right-2.5 top-2.5 z-10 rounded-full border border-white/20 bg-[#141412]/90 px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#c5c1b9] backdrop-blur-sm">
+              <div className="absolute left-2.5 top-2.5 z-10 rounded-full border border-white/20 bg-[#141412]/90 px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#c5c1b9] backdrop-blur-sm">
                 Sold Out
               </div>
             )}
+
+            <div
+              className="absolute right-2.5 top-2.5 z-10"
+              data-interactive="true"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <WishlistButton
+                active={wishlisted}
+                onToggle={() => toggleWishlist(product)}
+                label={product.name}
+                size="sm"
+              />
+            </div>
           </ProductImage>
         </div>
 
@@ -328,29 +354,37 @@ function ProductCard({ product }) {
                     {itemQuantity}
                   </span>
 
-                  <button
-                    type="button"
+                  <SquashAddButton
                     aria-label="Increase quantity"
                     onClick={handleIncreaseQuantity}
+                    feedbackActive={justAdded}
                     disabled={
                       itemQuantity >= Number(selectedVariant?.stock ?? 0)
                     }
-                    className="flex h-7 w-7 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-full bg-[#d8b570] text-[#14120c] transition hover:bg-[#e4c480] disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex h-7 w-7 sm:h-8 sm:w-8 cursor-pointer items-center justify-center rounded-full bg-[#d8b570] text-[#14120c] transition-colors hover:bg-[#e4c480] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <Plus size={13} strokeWidth={2.2} />
-                  </button>
+                    {justAdded ? (
+                      <Check size={13} strokeWidth={2.5} />
+                    ) : (
+                      <Plus size={13} strokeWidth={2.2} />
+                    )}
+                  </SquashAddButton>
                 </div>
               ) : (
-                <button
-                  type="button"
+                <SquashAddButton
                   aria-label={`Add ${product.name} to bag`}
                   title="Add to bag"
                   onClick={handleAddToCart}
+                  feedbackActive={justAdded}
                   disabled={!selectedVariant}
-                  className="flex h-10 w-10 sm:h-11 sm:w-11 cursor-pointer items-center justify-center rounded-full bg-[#d8b570] text-[#14120c] transition-all duration-200 hover:scale-105 hover:bg-[#e4c480] shadow-md shadow-[#d8b570]/15 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-10 w-10 sm:h-11 sm:w-11 cursor-pointer items-center justify-center rounded-full bg-[#d8b570] text-[#14120c] transition-colors duration-200 hover:bg-[#e4c480] shadow-md shadow-[#d8b570]/15 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Plus size={19} strokeWidth={2.2} />
-                </button>
+                  {justAdded ? (
+                    <Check size={18} strokeWidth={2.5} />
+                  ) : (
+                    <Plus size={19} strokeWidth={2.2} />
+                  )}
+                </SquashAddButton>
               )}
             </div>
           </div>

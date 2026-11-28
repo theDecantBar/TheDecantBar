@@ -9,6 +9,7 @@ import {
   Search,
   UserRound,
   ShoppingBag,
+  Heart,
   Menu,
   X,
   LogIn,
@@ -22,6 +23,7 @@ import {
 } from "motion/react";
 
 import { useCart } from "../context/CartContext";
+import { useWishlist } from "../context/WishlistContext";
 import { useAuth } from "../context/AuthContext";
 import "./Navbar.css";
 
@@ -49,6 +51,7 @@ export default function Navbar() {
 
 
   const { cartCount } = useCart();
+  const { wishlistCount } = useWishlist();
   const { user, isAuthenticated } = useAuth();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -202,16 +205,73 @@ export default function Navbar() {
               )}
             </Link>
 
-            {/* Shopping cart */}
+            {/* Wishlist */}
+            <Link
+              to="/wishlist"
+              aria-label={`Wishlist, ${wishlistCount} saved items`}
+              title="Saved Wishlist"
+              className="relative hidden sm:flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-[#c6a15b] transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c6a15b]"
+            >
+              <motion.span
+                key={`wish-icon-${wishlistCount}`}
+                animate={
+                  shouldReduceMotion || wishlistCount === 0
+                    ? { scale: 1 }
+                    : { scale: [1, 1.32, 0.88, 1.12, 1] }
+                }
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                className="inline-flex"
+              >
+                <Heart
+                  size={17}
+                  strokeWidth={1.5}
+                  className={wishlistCount > 0 ? "fill-[#c6a15b]/25 text-[#c6a15b]" : ""}
+                />
+              </motion.span>
+              {wishlistCount > 0 && (
+                <motion.span
+                  key={`wish-badge-${wishlistCount}`}
+                  initial={shouldReduceMotion ? false : { scale: 0.4 }}
+                  animate={shouldReduceMotion ? { scale: 1 } : { scale: [1, 1.4, 0.9, 1.1, 1] }}
+                  transition={{ duration: 0.4 }}
+                  className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c6a15b] px-1 text-[9px] font-bold text-[#11110f]"
+                >
+                  {wishlistCount}
+                </motion.span>
+              )}
+            </Link>
+
+            {/* Shopping cart with Exaggerated Feedback badge pop */}
             <Link
               to="/cart"
               aria-label={`Shopping Cart, ${cartCount} items`}
               className="relative flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-[#c6a15b] transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c6a15b]"
             >
-              <ShoppingBag size={17} strokeWidth={1.5} />
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c6a15b] px-1 text-[9px] font-bold text-[#11110f]">
+              <motion.span
+                key={`bag-icon-${cartCount}`}
+                animate={
+                  shouldReduceMotion || cartCount === 0
+                    ? { scale: 1, rotate: 0 }
+                    : { scale: [1, 1.24, 0.9, 1.08, 1], rotate: [0, -10, 10, -4, 0] }
+                }
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className="inline-flex"
+              >
+                <ShoppingBag size={17} strokeWidth={1.5} />
+              </motion.span>
+              <motion.span
+                key={`bag-badge-${cartCount}`}
+                initial={shouldReduceMotion ? false : { scale: 0.6 }}
+                animate={
+                  shouldReduceMotion || cartCount === 0
+                    ? { scale: 1 }
+                    : { scale: [1, 1.45, 0.88, 1.14, 1] }
+                }
+                transition={{ duration: 0.45 }}
+                className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c6a15b] px-1 text-[9px] font-bold text-[#11110f]"
+              >
                 {cartCount}
-              </span>
+              </motion.span>
             </Link>
           </div>
         </nav>
@@ -361,6 +421,24 @@ export default function Navbar() {
                           <span>Sign In / Register</span>
                         </Link>
                       )}
+
+                      <Link
+                        to="/wishlist"
+                        onClick={closeMobileMenu}
+                        className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#171715] px-4 py-3 text-xs font-medium uppercase tracking-[0.18em] text-[#c5c1b9] transition-colors hover:border-[#c6a15b]/60 hover:text-[#f4efe6]"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Heart
+                            size={16}
+                            strokeWidth={1.5}
+                            className="text-[#c6a15b]"
+                          />
+                          <span>My Wishlist</span>
+                        </div>
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full border border-[#c6a15b]/40 bg-[#c6a15b]/15 px-1.5 text-[10px] font-bold text-[#d8c08a]">
+                          {wishlistCount}
+                        </span>
+                      </Link>
 
                       <Link
                         to="/cart"

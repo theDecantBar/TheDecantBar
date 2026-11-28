@@ -66,7 +66,7 @@ export default function CategoryBanners() {
         </div>
 
         {/* Category Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+        <div className="staging-grid grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
           {categoryCardsData.map((category, index) => (
             <CategoryCard
               key={category.title}

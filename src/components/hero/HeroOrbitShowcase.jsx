@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import ArrowFillButton from "../ui/arrow-fill-button";
+import { SquashAddButton } from "../common/MotionButtons";
 import { useCart } from "../../context/CartContext";
 import { getProducts } from "../../services/api";
 
@@ -383,11 +384,11 @@ export default function HeroOrbitShowcase() {
 
                       {/* Primary Add to Bag + Navigate to Perfume Page */}
                       <div className="flex flex-col gap-2 pt-1">
-                        <button
-                          type="button"
+                        <SquashAddButton
                           onClick={handleAdd}
+                          feedbackActive={addedFeedback}
                           disabled={isVariantSoldOut}
-                          className={`w-full inline-flex items-center justify-center gap-2 rounded-full py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.16em] transition cursor-pointer shadow-lg ${
+                          className={`w-full inline-flex items-center justify-center gap-2 rounded-full py-2.5 px-4 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors cursor-pointer shadow-lg ${
                             isVariantSoldOut
                               ? "border border-white/15 bg-[#171715] text-[#8e8a82] cursor-not-allowed"
                               : addedFeedback
@@ -403,7 +404,7 @@ export default function HeroOrbitShowcase() {
                               ? "Added to Bag"
                               : `Add to Bag • ₹${displayPrice}`}
                           </span>
-                        </button>
+                        </SquashAddButton>
 
                         <button
                           type="button"
@@ -445,15 +446,15 @@ export default function HeroOrbitShowcase() {
                         ))}
                       </div>
 
-                      <button
-                        type="button"
+                      <SquashAddButton
                         onClick={handleAdd}
+                        feedbackActive={addedFeedback}
                         disabled={isVariantSoldOut}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#c6a15b] hover:bg-[#d8c08a] text-[#11110f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#c6a15b] hover:bg-[#d8c08a] text-[#11110f] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                       >
                         {addedFeedback ? <Check size={12} /> : <ShoppingBag size={12} />}
                         <span>{addedFeedback ? "Added" : `Add • ₹${displayPrice}`}</span>
-                      </button>
+                      </SquashAddButton>
 
                       <button
                         type="button"
@@ -523,11 +524,11 @@ export default function HeroOrbitShowcase() {
                       </div>
 
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <button
-                          type="button"
+                        <SquashAddButton
                           onClick={handleAdd}
+                          feedbackActive={addedFeedback}
                           disabled={isVariantSoldOut}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#c6a15b] hover:bg-[#d8c08a] text-[#11110f] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#c6a15b] hover:bg-[#d8c08a] text-[#11110f] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
                         >
                           {addedFeedback ? <Check size={12} /> : <ShoppingBag size={12} />}
                           <span>
@@ -537,7 +538,7 @@ export default function HeroOrbitShowcase() {
                               ? "Added"
                               : `Add • ₹${displayPrice}`}
                           </span>
-                        </button>
+                        </SquashAddButton>
 
                         <button
                           type="button"

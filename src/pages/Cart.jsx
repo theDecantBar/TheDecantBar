@@ -11,9 +11,11 @@ import {
   Check,
   Truck,
   XCircle,
+  Heart,
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { useCart } from "../context/CartContext";
+import { useWishlist } from "../context/WishlistContext";
 import { useOffers } from "../context/OffersContext";
 import { getProducts } from "../services/api";
 import {
@@ -33,6 +35,7 @@ export default function Cart() {
     validateCartInventory,
   } = useCart();
   const { offers } = useOffers();
+  const { wishlistCount } = useWishlist();
 
   const freeShippingThreshold = Number(offers?.freeShippingThreshold ?? 499);
   const discountActive = Boolean(offers?.discountActive);
@@ -85,7 +88,7 @@ export default function Cart() {
             Discover the world's most compelling fragrances, thoughtfully decanted into 2ml, 5ml, and 10ml travel atomizers.
           </p>
 
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/products"
               className="rounded-2xl inline-flex items-center gap-3 border border-[#c6a15b] bg-[#c6a15b] px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-[#11110f] transition hover:bg-[#d8c08a]"
@@ -93,6 +96,16 @@ export default function Cart() {
               Explore Collection
               <ArrowRight size={15} />
             </Link>
+
+            {wishlistCount > 0 && (
+              <Link
+                to="/wishlist"
+                className="rounded-2xl inline-flex items-center gap-2 border border-white/15 bg-[#171715] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-[#d8c08a] transition hover:border-[#c6a15b]"
+              >
+                <Heart size={14} className="fill-[#c6a15b] text-[#c6a15b]" />
+                <span>Saved Wishlist ({wishlistCount})</span>
+              </Link>
+            )}
           </div>
         </div>
       </Container>

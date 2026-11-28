@@ -18,6 +18,7 @@ const GENDER_LINKS = [
 const EXPLORE_LINKS = [
   { label: "Our Story", to: "/about" },
   { label: "Customer Reviews", to: "/reviews" },
+  { label: "My Wishlist", to: "/wishlist" },
   { label: "My Orders & Account", to: "/account" },
   { label: "Shopping Bag", to: "/cart" },
   { label: "Contact Us", to: "/contact" },
@@ -74,36 +75,9 @@ export default function Footer() {
               </div>
             </div>
 
-            {/* Instagram icon (ready to link to official handle when launched) */}
-            <div className="pt-2 flex items-center gap-3">
-              <span
-                role="img"
-                aria-label="The Decant Bar on Instagram (handle coming soon)"
-                title="Instagram handle coming soon"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#171715] text-[#d8c08a] transition-colors hover:border-[#c6a15b]/60 hover:bg-[#c6a15b]/10 hover:text-[#f4efe6]"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                </svg>
-              </span>
-
-              <span className="text-[11px] uppercase tracking-[0.2em] text-[#c6a15b] font-medium">
-                Authentic Luxury · By the Drop
-              </span>
-            </div>
+            <p className="pt-1 text-[11px] uppercase tracking-[0.2em] text-[#c6a15b] font-medium">
+              ✦ Authentic Luxury · By the Drop ✦
+            </p>
           </div>
 
           {/* Navigation Columns (2-column compact grid on mobile, 3 balanced columns on tablet/desktop) */}
