@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { CartProvider } from './context/CartContext'
+import { WishlistProvider } from './context/WishlistContext'
 import { AuthProvider } from './context/AuthContext'
 import { AudioProvider } from './context/AudioContext'
 import { OffersProvider } from './context/OffersContext'
@@ -24,9 +25,11 @@ createRoot(document.getElementById('root')).render(
     <AuthProvider>
       <OffersProvider>
         <CartProvider>
-          <AudioProvider>
-            <App />
-          </AudioProvider>
+          <WishlistProvider>
+            <AudioProvider>
+              <App />
+            </AudioProvider>
+          </WishlistProvider>
         </CartProvider>
       </OffersProvider>
     </AuthProvider>

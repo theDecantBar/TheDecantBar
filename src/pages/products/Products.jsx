@@ -171,7 +171,7 @@ function Products() {
     pageSubtitle =
       "Rare, artisanal formulations crafted with opulent raw ingredients and uncompromising artistic freedom.";
   } else if (category && category.toLowerCase() === "designer") {
-    pageTitle = "Designer Icons";
+    pageTitle = "Designer Fragrances";
     pageSubtitle =
       "The pinnacle of high-fashion luxury scent craft from Tom Ford, Dior, YSL, Chanel, and more.";
   } else if (category && category.toLowerCase().includes("middle")) {
@@ -295,7 +295,7 @@ function Products() {
               </div>
 
               {/* Product Cards Grid */}
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="staging-grid grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {visibleProducts.map((product) => (
                   <ProductCard
                     key={product.id}

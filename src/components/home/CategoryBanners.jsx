@@ -25,13 +25,13 @@ const categoryCardsData = [
     accent: "#c6a15b",
   },
   {
-    title: "Designer Icons",
+    title: "Designer Fragrances",
     tag: "HIGH FASHION",
     description: "Timeless signatures from Tom Ford, Dior, YSL, Chanel & Givenchy.",
     link: "/products?category=Designer",
     image: designerWebp,
     imageFallback: designerJpg,
-    alt: "Designer Icons luxury fragrances featuring Tom Ford Oud Wood, Sauvage Dior, YSL Y, and Bleu de Chanel",
+    alt: "Designer Fragrances featuring Tom Ford Oud Wood, Sauvage Dior, YSL Y, and Bleu de Chanel",
     gradient: "from-[#0d1624]/90 via-[#09101b]/60 to-transparent",
     accent: "#a3b8cc",
   },
@@ -66,7 +66,7 @@ export default function CategoryBanners() {
         </div>
 
         {/* Category Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+        <div className="staging-grid grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
           {categoryCardsData.map((category, index) => (
             <CategoryCard
               key={category.title}

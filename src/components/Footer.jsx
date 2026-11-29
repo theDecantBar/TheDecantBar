@@ -1,16 +1,47 @@
 import { Link } from "react-router-dom";
+import { Mail, MapPin } from "lucide-react";
 import Container from "./ui/Container";
+
+const SHOP_LINKS = [
+  { label: "All Fragrances", to: "/shop" },
+  { label: "Niche Royalty", to: "/products?category=Niche" },
+  { label: "Designer Fragrances", to: "/products?category=Designer" },
+  { label: "Middle Eastern", to: "/products?category=Middle%20eastern" },
+];
+
+const GENDER_LINKS = [
+  { label: "Men", to: "/shop?gender=Men" },
+  { label: "Women", to: "/shop?gender=Women" },
+  { label: "Unisex", to: "/shop?gender=Unisex" },
+];
+
+const EXPLORE_LINKS = [
+  { label: "Our Story", to: "/about" },
+  { label: "Customer Reviews", to: "/reviews" },
+  { label: "My Wishlist", to: "/wishlist" },
+  { label: "My Orders & Account", to: "/account" },
+  { label: "Shopping Bag", to: "/cart" },
+  { label: "Contact Us", to: "/contact" },
+];
+
+const CARE_LINKS = [
+  { label: "Frequently Asked Questions", to: "/faq" },
+  { label: "Shipping & Delivery", to: "/shipping" },
+  { label: "Refunds & Returns", to: "/refund-policy" },
+  { label: "Privacy Policy", to: "/privacy" },
+  { label: "Terms & Conditions", to: "/terms" },
+];
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-white/10 bg-[#171715] text-[#c5c1b9]">
+    <footer className="border-t border-[#c6a15b]/25 bg-[#121210] text-[#c5c1b9]">
       <Container className="py-12 lg:py-16">
-        {/* Main Footer Grid */}
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5 lg:gap-8">
-          {/* Brand Column (spans 2 on large screens) */}
-          <div className="lg:col-span-2">
+        {/* Main Footer Layout */}
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-10">
+          {/* Brand, Concierge & Social Column */}
+          <div className="lg:col-span-4 space-y-4">
             <Link
               to="/"
               className="inline-block transition-opacity hover:opacity-90"
@@ -23,141 +54,120 @@ export default function Footer() {
               />
             </Link>
 
-            <p className="mt-4 max-w-sm text-xs leading-6 text-[#8e8a82]">
-              Exceptional perfumes, thoughtfully decanted into travel-friendly
-              atomizers. Experience authentic luxury and niche fragrances, a
+            <p className="max-w-sm text-xs leading-6 text-[#8e8a82]">
+              Authentic luxury and niche perfumes, hygienically hand-decanted
+              into travel-ready glass atomizers. Experience rare scents, a
               little at a time.
             </p>
 
-            <p className="mt-4 text-[11px] text-[#c6a15b] tracking-wider uppercase font-medium">
+            <div className="space-y-2 pt-1 text-xs text-[#c5c1b9]">
+              <a
+                href="mailto:contact@thedecantbar.com"
+                className="inline-flex items-center gap-2 transition-colors hover:text-[#c6a15b]"
+              >
+                <Mail size={14} className="text-[#c6a15b] shrink-0" />
+                <span>contact@thedecantbar.com</span>
+              </a>
+
+              <div className="flex items-center gap-2 text-[#8e8a82]">
+                <MapPin size={14} className="text-[#c6a15b] shrink-0" />
+                <span>Chandigarh, India · Pan-India Dispatch</span>
+              </div>
+            </div>
+
+            <p className="pt-1 text-[11px] uppercase tracking-[0.2em] text-[#c6a15b] font-medium">
               ✦ Authentic Luxury · By the Drop ✦
             </p>
           </div>
 
-          {/* Shop Column */}
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f4efe6]">
-              Shop
-            </h3>
+          {/* Navigation Columns (2-column compact grid on mobile, 3 balanced columns on tablet/desktop) */}
+          <div className="lg:col-span-8 grid grid-cols-2 gap-8 sm:grid-cols-3">
+            {/* Shop Column */}
+            <div>
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f4efe6]">
+                Shop
+              </h3>
 
-            <ul className="mt-4 space-y-2.5 text-xs">
-              <li>
-                <Link to="/shop" className="transition-colors hover:text-[#c6a15b]">
-                  All Fragrances
-                </Link>
-              </li>
-              
-              <li>
-                <Link to="/shop?gender=Men" className="transition-colors hover:text-[#c6a15b]">
-                  Men
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?gender=Women" className="transition-colors hover:text-[#c6a15b]">
-                  Women
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?gender=Unisex" className="transition-colors hover:text-[#c6a15b]">
-                  Unisex
-                </Link>
-              </li>
-            </ul>
-          </div>
+              <ul className="mt-4 space-y-2.5 text-xs">
+                {SHOP_LINKS.map((item) => (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      className="transition-colors hover:text-[#c6a15b]"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+                <li className="pt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#8e8a82]">
+                  {GENDER_LINKS.map((g, idx) => (
+                    <span key={g.to} className="inline-flex items-center gap-2">
+                      {idx > 0 && <span className="text-white/20">/</span>}
+                      <Link
+                        to={g.to}
+                        className="transition-colors hover:text-[#c6a15b]"
+                      >
+                        {g.label}
+                      </Link>
+                    </span>
+                  ))}
+                </li>
+              </ul>
+            </div>
 
-          {/* About & Support Column */}
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f4efe6]">
-              About
-            </h3>
+            {/* Explore Column */}
+            <div>
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f4efe6]">
+                Explore
+              </h3>
 
-            <ul className="mt-4 space-y-2.5 text-xs">
-              <li>
-                <Link to="/about" className="transition-colors hover:text-[#c6a15b]">
-                  Our Story
-                </Link>
-              </li>
-              <li>
-                <Link to="/about" className="transition-colors hover:text-[#c6a15b]">
-                  The Art of the Decant
-                </Link>
-              </li>
-              <li>
-                <Link to="/reviews" className="transition-colors hover:text-[#c6a15b]">
-                  Customer Reviews
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="transition-colors hover:text-[#c6a15b]">
-                  Contact Us
-                </Link>
-              </li>
-            </ul>
-          </div>
+              <ul className="mt-4 space-y-2.5 text-xs">
+                {EXPLORE_LINKS.map((item) => (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      className="transition-colors hover:text-[#c6a15b]"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-          {/* Customer Care & Policies Column */}
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f4efe6]">
-              Customer Care
-            </h3>
+            {/* Customer Care & Legal Column */}
+            <div className="col-span-2 sm:col-span-1">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f4efe6]">
+                Customer Care
+              </h3>
 
-            <ul className="mt-4 space-y-2.5 text-xs">
-              <li>
-                <Link to="/faq" className="transition-colors hover:text-[#c6a15b]">
-                  Frequently Asked Questions
-                </Link>
-              </li>
-              <li>
-                <Link to="/shipping" className="transition-colors hover:text-[#c6a15b]">
-                  Shipping & Delivery
-                </Link>
-              </li>
-              <li>
-                <Link to="/refund-policy" className="transition-colors hover:text-[#c6a15b]">
-                  Refunds & Returns
-                </Link>
-              </li>
-              <li>
-                <Link to="/privacy" className="transition-colors hover:text-[#c6a15b]">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link to="/terms" className="transition-colors hover:text-[#c6a15b]">
-                  Terms & Conditions
-                </Link>
-              </li>
-            </ul>
+              <ul className="mt-4 grid grid-cols-2 sm:grid-cols-1 gap-x-6 gap-y-2.5 text-xs">
+                {CARE_LINKS.map((item) => (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      className="transition-colors hover:text-[#c6a15b]"
+                    >
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
 
-        {/* Bottom Bar with Compliance Links */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/5 pt-6 text-[11px] text-[#8e8a82] md:flex-row">
+        {/* Bottom Legal & Payment Trust Strip */}
+        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-[11px] text-[#8e8a82] md:flex-row">
           <p>© {currentYear} The Decant Bar. All rights reserved.</p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 text-[11px]">
-            <Link to="/faq" className="transition-colors hover:text-[#c6a15b]">
-              FAQ
-            </Link>
-            <span className="text-white/20">·</span>
-            <Link to="/privacy" className="transition-colors hover:text-[#c6a15b]">
-              Privacy Policy
-            </Link>
-            <span className="text-white/20">·</span>
-            <Link to="/terms" className="transition-colors hover:text-[#c6a15b]">
-              Terms of Service
-            </Link>
-            <span className="text-white/20">·</span>
-            <Link to="/shipping" className="transition-colors hover:text-[#c6a15b]">
-              Shipping Policy
-            </Link>
-            <span className="text-white/20">·</span>
-            <Link to="/refund-policy" className="transition-colors hover:text-[#c6a15b]">
-              Refund Policy
-            </Link>
-          </div>
+          <p className="text-center tracking-wide text-[#a8a298]">
+            100% Authentic Bottles · Secure Payments via UPI, Cards &amp; Razorpay
+          </p>
 
-          <p className="tracking-wide">Less Commitment. More Discovery.</p>
+          <p className="tracking-wide text-[#c6a15b]/90">
+            Less Commitment. More Discovery.
+          </p>
         </div>
       </Container>
     </footer>

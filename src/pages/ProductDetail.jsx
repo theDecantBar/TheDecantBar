@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { useCart } from "../context/CartContext";
+import { useWishlist } from "../context/WishlistContext";
+import { SquashAddButton, WishlistButton } from "../components/common/MotionButtons";
 import { getPerfumeProfile } from "../data/perfumeNotes";
 import MainAccords from "../components/product/MainAccords";
 import WhenToWear from "../components/product/WhenToWear";
@@ -103,6 +105,7 @@ export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart, showToast } = useCart();
+  const { isWishlisted, toggleWishlist } = useWishlist();
 
   const [product, setProduct] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState(null);
@@ -481,10 +484,20 @@ export default function ProductDetail() {
             </span>
           </div>
 
-          {/* Fragrance Name */}
-          <h1 className="mt-2 font-display text-2xl leading-tight tracking-tight text-[#f4efe6] sm:text-3xl lg:text-4xl">
-            {product.name}
-          </h1>
+          {/* Fragrance Name & Wishlist Save */}
+          <div className="mt-2 flex items-start justify-between gap-3">
+            <h1 className="font-display text-2xl leading-tight tracking-tight text-[#f4efe6] sm:text-3xl lg:text-4xl">
+              {product.name}
+            </h1>
+            <WishlistButton
+              active={isWishlisted(product.id)}
+              onToggle={() => toggleWishlist(product)}
+              label={product.name}
+              size="md"
+              showLabel
+              className="shrink-0 mt-0.5"
+            />
+          </div>
 
           {/* Short Description */}
           {shortDescription && (
@@ -641,12 +654,12 @@ export default function ProductDetail() {
                     </div>
 
                     {/* Add to Bag */}
-                    <button
-                      type="button"
+                    <SquashAddButton
                       onClick={handleAddToCart}
-                      className={`rounded-2xl flex h-9.5 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 border text-[10px] font-semibold uppercase tracking-[0.16em] transition-all duration-300 sm:h-10 sm:gap-2 sm:text-xs sm:tracking-[0.18em] ${
+                      feedbackActive={added}
+                      className={`rounded-2xl flex h-9.5 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 border text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors duration-300 sm:h-10 sm:gap-2 sm:text-xs sm:tracking-[0.18em] ${
                         added
-                          ? "border-[#c6a15b] bg-[#c6a15b] text-[#11110f]"
+                          ? "border-[#c6a15b] bg-[#c6a15b] text-[#11110f] shadow-[0_0_24px_rgba(198,161,91,0.4)]"
                           : "border-[#c6a15b] text-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f]"
                       }`}
                     >
@@ -669,7 +682,7 @@ export default function ProductDetail() {
                           <span className="truncate">Add to Bag</span>
                         </>
                       )}
-                    </button>
+                    </SquashAddButton>
                   </div>
 
                   {/* Low Stock Urgency Alert */}

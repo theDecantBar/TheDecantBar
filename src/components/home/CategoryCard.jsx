@@ -65,36 +65,36 @@ export default function CategoryCard({ category, index = 0 }) {
           rotateY: shouldReduceMotion ? 0 : springRotateY,
           transformStyle: "preserve-3d",
         }}
-        className="group relative w-full aspect-[4/5] sm:aspect-[3/4] min-h-[480px] sm:min-h-[520px] rounded-2xl overflow-hidden border border-white/10 bg-[#141412] shadow-xl transition-all duration-500 hover:border-[#c6a15b]/50 hover:shadow-[0_25px_50px_-12px_rgba(0,0,0,0.95)]"
+        className="group relative w-full h-[460px] sm:h-[520px] lg:h-[550px] rounded-2xl overflow-hidden border border-white/10 bg-[#141412] shadow-xl transition-all duration-500 hover:border-[#c6a15b]/50 hover:shadow-[0_25px_50px_-12px_rgba(0,0,0,0.95)]"
       >
         <Link
           to={category.link}
-          className="relative block h-full w-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c6a15b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#11110f]"
+          className="absolute inset-0 block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#c6a15b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#11110f]"
           aria-label={`Explore ${category.title} collection: ${category.description}`}
         >
-          {/* 1. Full Card Background Image with vertical lift so bottles sit above text */}
+          {/* 1. Full Card Background Image anchored edge-to-edge with top framing so bottles sit above text */}
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <picture>
+            <picture className="block h-full w-full">
               <source srcSet={category.image} type="image/webp" />
               <img
                 src={category.imageFallback || category.image}
                 alt={category.alt}
                 loading="lazy"
                 decoding="async"
-                className="absolute -top-[14%] left-1/2 -translate-x-1/2 h-[126%] w-auto max-w-none object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                className="h-full w-full object-cover object-[center_20%] transition-transform duration-700 ease-out group-hover:scale-105"
               />
             </picture>
           </div>
 
-          {/* 2. Neutral Dark Bottom Vignette (Confined to bottom 42% so it never covers bottles) */}
+          {/* 2. Neutral Dark Bottom Vignette anchored flush to bottom */}
           <div
-            className="absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-black/95 via-black/50 to-transparent pointer-events-none"
+            className="absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black/95 via-black/60 to-transparent pointer-events-none"
             aria-hidden="true"
           />
 
-          {/* 3. Category-Specific Tinted Gradient Overlay (Confined to bottom 38%) */}
+          {/* 3. Category-Specific Tinted Gradient Overlay anchored flush to bottom */}
           <div
-            className={`absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t ${category.gradient} pointer-events-none opacity-70 transition-opacity duration-500 group-hover:opacity-85`}
+            className={`absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t ${category.gradient} pointer-events-none opacity-75 transition-opacity duration-500 group-hover:opacity-90`}
             aria-hidden="true"
           />
 

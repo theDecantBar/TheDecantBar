@@ -20,10 +20,10 @@ export default function LuxuryToast({ toasts, onDismiss }) {
             <motion.div
               key={toast.id}
               role="alert"
-              initial={{ opacity: 0, y: -16, scale: 0.94 }}
+              initial={{ opacity: 0, y: -18, scale: 0.86 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, scale: 0.94 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              exit={{ opacity: 0, y: -12, scale: 0.92 }}
+              transition={{ type: "spring", stiffness: 460, damping: 24, mass: 0.7 }}
               className={`pointer-events-auto relative flex items-start gap-3 rounded-2xl border p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] ring-1 ring-white/10 backdrop-blur-md ${
                 isError
                   ? "border-[#b8845a]/45 bg-[#1a1612]/95 text-[#f4efe6]"

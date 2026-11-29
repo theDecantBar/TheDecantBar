@@ -183,10 +183,7 @@ export default function Login() {
       <div className="mx-auto max-w-md">
         {/* Header */}
         <div className="text-center">
-          <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-[#c6a15b]">
-            Client Portal
-          </p>
-          <h1 className="mt-2 font-display text-3xl sm:text-4xl text-[#f4efe6]">
+          <h1 className="font-display text-3xl sm:text-4xl text-[#f4efe6]">
             Sign In to Your Account
           </h1>
           <p className="mt-3 text-xs text-[#8e8a82]">
