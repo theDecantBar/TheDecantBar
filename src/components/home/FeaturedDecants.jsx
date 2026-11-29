@@ -73,17 +73,17 @@ export default function FeaturedDecants() {
   if (products.length === 0) return null;
 
   return (
-    <section className="bg-[#11110f] py-10 sm:py-28 border-b border-white/10">
+    <section className="bg-[#11110f] py-12 sm:py-20 border-b border-white/10">
       <Container>
         {/* Section Heading */}
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between mb-7 sm:mb-16 gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between mb-7 sm:mb-11 gap-4">
           <div>
-            <h2 className="font-display text-4xl sm:text-5xl text-[#f4efe6]">
+            <h2 className="font-display text-3xl sm:text-5xl text-[#f4efe6]">
               Best Sellers
             </h2>
             
-            <p className="mt-3 text-xs sm:text-sm text-[#8e8a82] max-w-xl">
-              Experience the world's most sought-after niche and designer fragrances in authentic 2ml, 5ml, and 10ml travel decants.
+            <p className="mt-2 text-xs sm:text-sm text-[#8e8a82] max-w-xl">
+              Our most-requested designer, niche, and Middle Eastern decants in 2ml, 5ml, and 10ml atomizers.
             </p>
           </div>
 
@@ -97,17 +97,17 @@ export default function FeaturedDecants() {
         </div>
 
         {/* Product Grid */}
-        <div className="staging-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="staging-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {products.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
 
         {/* Bottom CTA Banner */}
-        <div className="mt-8 sm:mt-14 text-center">
+        <div className="mt-8 sm:mt-12 text-center">
           <Link
             to="/products"
-            className="rounded-2xl inline-flex max-w-full items-center justify-center gap-3 border border-[#c6a15b] bg-[#c6a15b] px-5 sm:px-9 py-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#11110f] hover:bg-[#d8c08a] transition shadow-lg"
+            className="rounded-2xl inline-flex max-w-full items-center justify-center gap-3 border border-[#c6a15b] bg-[#c6a15b] px-5 sm:px-9 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-[#11110f] hover:bg-[#d8c08a] transition shadow-lg"
           >
             Explore all 90+ Perfumes
             <ArrowRight size={15} />

@@ -1,6 +1,6 @@
+import { useEffect } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import Hero from "../components/Hero";
-import FilterBar from "../components/FilterBar";
 import FeaturedDecants from "../components/home/FeaturedDecants";
 import CategoryBanners from "../components/home/CategoryBanners";
 import DecantGuide from "../components/home/DecantGuide";
@@ -19,10 +19,14 @@ function Reveal({ children }) {
 }
 
 export default function Home() {
+  useEffect(() => {
+    document.title =
+      "The Decant Bar — Authentic Luxury Perfume Decants in India (2ml, 5ml & 10ml)";
+  }, []);
+
   return (
     <div className="bg-[#11110f] text-[#f4efe6]">
       <Hero />
-      
       <CategoryBanners />
       <Reveal><FeaturedDecants /></Reveal>
       <Reveal><DecantGuide /></Reveal>

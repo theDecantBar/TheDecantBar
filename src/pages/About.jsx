@@ -20,7 +20,7 @@ const standards = [
     number: "03",
     title: "Carefully Prepared Decants",
     description:
-      "Prepared with precision using dedicated tools, paired with fine-mist spray atomizers designed for an optimal wear experience.",
+      "Prepared inside our air-purified studio using one dedicated sterile syringe per perfume, paired with fine-mist glass atomizers.",
   },
 ];
 
@@ -79,10 +79,10 @@ export default function About() {
               <div className="absolute -bottom-3 -right-3 h-full w-full border border-white/15 pointer-events-none sm:-bottom-4 sm:-right-4" />
               
               {/* Main Image Container */}
-              <div className="rounded-2xl relative aspect-[3/4] w-full overflow-hidden border border-[#c6a15b]/40 bg-[#171715] shadow-2xl">
+              <div className="rounded-2xl relative aspect-square w-full overflow-hidden border border-[#c6a15b]/40 bg-[#171715] shadow-2xl">
                 <img
-                  src="/images/about/about-hero.jpg"
-                  alt="Luxury perfume decants on natural stone"
+                  src="/images/guide/decant-trio-dark.jpg"
+                  alt="2 ml, 5 ml, and 10 ml clear glass perfume decants on dark stone"
                   className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
                   loading="eager"
                 />
@@ -112,8 +112,8 @@ export default function About() {
               <div className="rounded-2xl relative aspect-[4/3] w-full overflow-hidden border border-white/10 bg-[#171715]">
                 <div className="pointer-events-none absolute inset-3 border border-white/5 z-10" />
                 <img
-                  src="/images/about/about-story.jpg"
-                  alt="Fragrance decanting studio"
+                  src="/images/about/about-retail-trio.jpg"
+                  alt="Original luxury glass perfume bottle beside 2 ml, 5 ml, and 10 ml matte black-capped decant vials"
                   className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
                   loading="lazy"
                 />
@@ -163,12 +163,12 @@ export default function About() {
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
             
             {/* Left Image Frame */}
-            <div className="relative lg:col-span-5">
-              <div className="rounded-2xl relative aspect-[3/4] w-full overflow-hidden border border-white/10 bg-[#11110f]">
+            <div className="relative lg:col-span-6">
+              <div className="rounded-2xl relative aspect-[4/3] w-full overflow-hidden border border-white/10 bg-[#11110f]">
                 <div className="pointer-events-none absolute inset-3 border border-white/5 z-10" />
                 <img
-                  src="/images/about/about-hero.jpg"
-                  alt="Precision decanting bottles"
+                  src="/images/about/about-syringe-hygiene.jpg"
+                  alt="Sterile fragrance extraction using black nitrile gloves and a dedicated syringe beside decant vials"
                   className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
                   loading="lazy"
                 />
@@ -176,7 +176,7 @@ export default function About() {
             </div>
 
             {/* Right Rows */}
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-6">
               <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-[#c6a15b]">
                 Standards
               </p>
@@ -218,8 +218,8 @@ export default function About() {
         {/* Background Image */}
         <div className="absolute inset-0">
           <img
-            src="/images/about/about-moment.jpg"
-            alt="Cinematic fragrance mist with golden light"
+            src="/images/guide/decant-mist.jpg"
+            alt="Fine perfume mist dispersing from a calibrated glass travel atomizer"
             className="h-full w-full object-cover"
             loading="lazy"
           />

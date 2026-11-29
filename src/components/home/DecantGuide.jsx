@@ -1,145 +1,184 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { Search, Droplets, Package } from "lucide-react";
 import Container from "../ui/Container";
 
-const sizes = [
+const PROCESS_STEPS = [
+  {
+    step: "01",
+    icon: Search,
+    title: "Choose Your Scent",
+    description:
+      "Browse 90+ authentic fragrances across niche, designer, and Middle Eastern houses. Pick your size.",
+  },
+  {
+    step: "02",
+    icon: Droplets,
+    title: "We Hygienically Decant",
+    description:
+      "Each perfume is drawn with one dedicated sterile syringe inside our air-purified studio—sealed and labelled.",
+  },
+  {
+    step: "03",
+    icon: Package,
+    title: "Delivered to Your Door",
+    description:
+      "Packed safely in leak-proof glass atomizers and dispatched fast—ready to spray, wear, and test.",
+  },
+];
+
+const SIZE_TIERS = [
   {
     size: "2 ml",
-    name: "Discovery Vial",
-    badge: "Sample & Test",
-    sprays: "~30 Fine-Mist Spritzes",
-    duration: "10–14 Days of Wear",
-    purpose: "Skin Chemistry Testing",
-    idealFor:
-      "Ideal for testing skin chemistry and fragrance progression without committing to a full bottle.",
-    features: [
-      "Heavy-duty clear glass vial",
-      "Leak-proof screw closure",
-      "Micro fine-mist spray atomizer",
-      "Pocket & travel TSA compliant",
-    ],
+    title: "The first impression",
+    subtitle: "For a few considered wears.",
   },
   {
     size: "5 ml",
-    name: "Travel Atomizer",
-    badge: "SIGNATURE PICK",
-    sprays: "~75 Fine-Mist Spritzes",
-    duration: "3–4 Weeks of Daily Wear",
-    purpose: "Special Occasions & Dates",
-    idealFor:
-      "Ample fragrance for vacations, evenings out, and compliment-pulling daily signature rotation.",
-    features: [
-      "Precision fine-mist spray pump",
-      "Sturdy glass with protective casing",
-      "Perfect fit for jacket pockets or bags",
-      "Great value per milliliter",
-    ],
+    title: "A little more time",
+    subtitle: "Get to know it, day and night.",
   },
   {
     size: "10 ml",
-    name: "Statement Companion",
-    badge: "Maximum Value",
-    sprays: "~150 Fine-Mist Spritzes",
-    duration: "2–3 Months of Wear",
-    purpose: "Signature Scent Rotation",
-    idealFor:
-      "A generous volume lasting through an entire season at up to 85% savings over retail bottles.",
-    features: [
-      "Luxury refillable glass atomizer",
-      "Maximum volume & savings",
-      "High-output vaporizing sprayer",
-      "Complete seasonal scent wardrobe",
-    ],
+    title: "Your everyday companion",
+    subtitle: "A favourite, wherever you go.",
   },
 ];
 
 export default function DecantGuide() {
   return (
-    <section className="bg-[#11110f] py-10 sm:py-28 border-b border-white/10">
-      <Container>
-        {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-16">
-          <p className="text-xs uppercase tracking-[0.25em] text-[#c6a15b] font-medium mb-3">
-            The Decant Philosophy
-          </p>
-          <h2 className="font-display text-4xl sm:text-5xl text-[#f4efe6]">
-            Why Buy Decants?
-          </h2>
-          <p className="mt-3 text-xs sm:text-sm text-[#8e8a82]">
-            Full retail bottles cost anywhere between ₹15,000 to ₹35,000. Decants give you authentic, unadulterated luxury fragrance with zero commitment and zero buyer's remorse.
-          </p>
-        </div>
-
-        {/* Sizes Cards - Uniform & Equal Dimensions */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-          {sizes.map((item) => (
-            <div
-              key={item.size}
-              className="rounded-2xl flex flex-col justify-between border border-white/10 bg-[#161613] p-5 sm:p-9 transition-colors duration-300 hover:border-[#c6a15b]/40"
+    <div className="bg-[#11110f] text-[#f4efe6]">
+      {/* ─── Section 1: THE PROCESS / How Decanting Works ─── */}
+      <section
+        aria-labelledby="how-decanting-works"
+        className="py-16 sm:py-24 border-b border-white/10"
+      >
+        <Container>
+          <div className="mx-auto max-w-xl text-center">
+            <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.28em] text-[#c6a15b]">
+              The Process
+            </p>
+            <h2
+              id="how-decanting-works"
+              className="mt-3 font-display text-3xl sm:text-5xl text-[#f4efe6]"
             >
-              <div>
-                {/* 1. Equal Header Badge & Spray Count */}
-                <div className="flex items-center justify-between pb-6 border-b border-white/10">
-                  <span className="rounded-full text-[10px] font-semibold uppercase tracking-[0.2em] px-3 py-1 border border-[#c6a15b]/30 bg-[#c6a15b]/10 text-[#c6a15b]">
-                    {item.badge}
-                  </span>
-                  <span className="text-xs text-[#8e8a82] font-mono">
-                    {item.sprays}
-                  </span>
-                </div>
+              How Decanting Works
+            </h2>
+            <div
+              aria-hidden="true"
+              className="mx-auto mt-4 h-px w-10 bg-[#c6a15b]/55"
+            />
+            <p className="mt-4 text-xs sm:text-sm text-[#8e8a82]">
+              Three simple steps between you and your perfect fragrance.
+            </p>
+          </div>
 
-                {/* 2. Equal Size Title & Subtitle */}
-                <div className="pt-6">
-                  <h3 className="font-display text-4xl sm:text-5xl text-[#f4efe6] [font-variant-numeric:lining-nums]">
-                    {item.size}
+          {/* 3-Step Horizontal Timeline */}
+          <div className="relative mt-12 sm:mt-16 grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8">
+            {/* Subtle connecting rule behind icons on desktop */}
+            <div
+              aria-hidden="true"
+              className="hidden md:block absolute top-6 left-[16.66%] right-[16.66%] h-px bg-white/10"
+            />
+
+            {PROCESS_STEPS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.step}
+                  className="relative flex flex-col items-center text-center px-2"
+                >
+                  <div className="relative z-10 flex h-12 w-12 items-center justify-center border border-white/15 bg-[#161614] text-[#c6a15b]">
+                    <Icon size={18} strokeWidth={1.5} />
+                    <span className="absolute -right-5 -top-1 font-sans text-[10px] tracking-widest text-[#8e8a82]/60">
+                      {item.step}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-5 font-display text-xl sm:text-2xl text-[#f4efe6]">
+                    {item.title}
                   </h3>
-                  <p className="mt-2 text-xs uppercase tracking-[0.2em] text-[#c6a15b] font-medium">
-                    {item.name}
+
+                  <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#8e8a82]">
+                    {item.description}
                   </p>
                 </div>
+              );
+            })}
+          </div>
+        </Container>
+      </section>
 
-                {/* 3. Description with consistent minimum height */}
-                <p className="mt-4 text-xs text-[#b8b3a9] leading-relaxed min-h-[36px]">
-                  {item.idealFor}
-                </p>
-
-                {/* 4. Specs Grid */}
-                <div className="my-6 border-y border-white/10 py-4 space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between text-[#8e8a82]">
-                    <span>Longevity:</span>
-                    <strong className="text-[#f4efe6] font-medium">{item.duration}</strong>
-                  </div>
-                  <div className="flex items-center justify-between text-[#8e8a82]">
-                    <span>Best For:</span>
-                    <strong className="text-[#f4efe6] font-medium">{item.purpose}</strong>
-                  </div>
-                </div>
-
-                {/* 5. Features List */}
-                <div className="space-y-2.5">
-                  {item.features.map((feat) => (
-                    <div key={feat} className="flex items-center gap-2.5 text-xs text-[#c5c1b9]">
-                      <CheckCircle2 size={13} className="text-[#c6a15b] shrink-0" />
-                      <span>{feat}</span>
-                    </div>
-                  ))}
-                </div>
+      {/* ─── Section 2: THE ART OF THE DECANT ─── */}
+      <section
+        aria-labelledby="art-of-the-decant"
+        className="py-16 sm:py-24 lg:py-28 border-b border-white/10"
+      >
+        <Container>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
+            {/* Left: Clean Editorial Bottle Photography */}
+            <div className="lg:col-span-5 xl:col-span-5">
+              <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#161614] aspect-square">
+                <img
+                  src="/images/guide/decant-trio-dark.jpg"
+                  alt="2 ml, 5 ml, and 10 ml clear glass perfume decant atomizers with matte black caps on dark stone"
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
               </div>
             </div>
-          ))}
-        </div>
 
-        {/* Unified Action Button */}
-        <div className="mt-14 text-center">
-          <Link
-            to="/products"
-            className="rounded-2xl inline-flex max-w-full items-center justify-center gap-3 border border-[#c6a15b] bg-[#c6a15b] px-5 sm:px-9 py-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#11110f] hover:bg-[#d8c08a] transition shadow-lg"
-          >
-            <span>Explore All Fragrances (Choose Any Size)</span>
-            <ArrowRight size={15} />
-          </Link>
-        </div>
-      </Container>
-    </section>
+            {/* Right: Minimal Typography & Hairline Size Rows */}
+            <div className="lg:col-span-7 xl:col-span-7 space-y-6">
+              <div>
+                <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.28em] text-[#c6a15b]">
+                  The Art of the Decant
+                </p>
+                <h2
+                  id="art-of-the-decant"
+                  className="mt-3 font-display text-3xl sm:text-5xl text-[#f4efe6] leading-[1.12]"
+                >
+                  Find your fragrance.
+                  <br />
+                  Before the full bottle.
+                </h2>
+                <p className="mt-4 max-w-lg text-xs sm:text-sm leading-relaxed text-[#8e8a82]">
+                  A decant is a smaller portion of an original perfume, transferred into a travel-friendly atomizer. Wear it on your skin. Live with it. Let your next signature find you.
+                </p>
+              </div>
+
+              <div className="divide-y divide-white/10 border-y border-white/10">
+                {SIZE_TIERS.map((tier) => (
+                  <div
+                    key={tier.size}
+                    className="py-4 sm:py-5 flex items-baseline gap-6 sm:gap-10"
+                  >
+                    <span className="font-display text-xl sm:text-2xl text-[#f4efe6] whitespace-nowrap min-w-[54px] sm:min-w-[64px]">
+                      {tier.size}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-medium text-[#f4efe6]">
+                        {tier.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#8e8a82]">
+                        {tier.subtitle}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2">
+                <Link
+                  to="/products"
+                  className="rounded-2xl inline-flex items-center justify-center bg-[#c6a15b] hover:bg-[#d8c08a] text-[#11110f] px-8 py-3.5 font-sans text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors"
+                >
+                  Start Your Discovery
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Container>
+      </section>
+    </div>
   );
 }

@@ -250,7 +250,7 @@ export default function HeroOrbitShowcase() {
           hoverFillTextColor="#12110f"
           arrowColor="#12110f"
           hoverArrowColor="#12110f"
-          className="!h-[52px] sm:!h-[54px] !px-7 sm:!px-8 !pr-16 sm:!pr-18 !text-xs sm:!text-sm !font-bold !tracking-[0.16em] !uppercase !border !border-[#3d382f] hover:!border-[#5e5546] [--icon-circle:36px] sm:[--icon-circle:38px] [--icon-right:7px] sm:[--icon-right:8px] shadow-sm"
+          className="!h-[48px] sm:!h-[54px] !pl-5 sm:!pl-7 !pr-14 sm:!pr-18 !text-[10.5px] sm:!text-sm !font-bold !tracking-[0.12em] sm:!tracking-[0.16em] !uppercase !border !border-[#3d382f] hover:!border-[#5e5546] [--icon-circle:34px] sm:[--icon-circle:38px] [--icon-right:7px] sm:[--icon-right:8px] max-md:[--icon-circle:34px] max-md:[--icon-right:7px] max-md:!pr-14 shadow-sm"
         />
       </div>
 
