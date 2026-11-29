@@ -118,7 +118,7 @@ export default function Privacy() {
               <span className="text-[#c6a15b]">4.</span> Payment Information
             </h2>
             <p>
-              Payments on our website may be processed through third-party payment service providers, including Razorpay.
+              Payments on our website may be processed through third-party payment service providers, including Cashfree Payments.
             </p>
             <p className="mt-2 text-xs text-[#8e8a82]">
               Your payment information is processed according to the security and privacy practices of the respective payment provider.

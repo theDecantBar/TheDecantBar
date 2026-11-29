@@ -450,7 +450,7 @@ export default function AdminOffers() {
             Automatic Cart &amp; Checkout Rules
           </h2>
           <p className="text-xs text-[#8e8a82] mt-1">
-            These thresholds apply automatically to Cart totals, Checkout summaries, and Razorpay payments.
+            These thresholds apply automatically to Cart totals, Checkout summaries, and Cashfree payments.
           </p>
         </div>
 

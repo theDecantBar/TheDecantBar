@@ -35,9 +35,20 @@ export async function ensureAdminSchema() {
       ADD COLUMN IF NOT EXISTS payment_hold_until TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS razorpay_order_id VARCHAR(100),
       ADD COLUMN IF NOT EXISTS razorpay_payment_id VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS cashfree_order_id VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS cashfree_payment_id VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS payment_session_id TEXT,
+      ADD COLUMN IF NOT EXISTS payment_gateway VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS confirmation_email_sent BOOLEAN DEFAULT false,
       ADD COLUMN IF NOT EXISTS confirmation_email_sent_at TIMESTAMP WITH TIME ZONE,
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+    `);
+
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_orders_cashfree_order_id
+      ON orders (cashfree_order_id)
+      WHERE cashfree_order_id IS NOT NULL;
     `);
 
     await pool.query(`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS variant_id INTEGER;

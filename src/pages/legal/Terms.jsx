@@ -147,7 +147,7 @@ export default function Terms() {
               Payments may be made through the payment options displayed during checkout.
             </p>
             <p className="mt-2 text-xs text-[#8e8a82]">
-              Transactions may be processed by third-party payment service providers, including Razorpay.
+              Transactions may be processed by third-party payment service providers, including Cashfree Payments.
             </p>
             <p className="mt-2 text-xs text-[#8e8a82]">
               Customers must provide accurate payment information and complete the payment process to place an order successfully.

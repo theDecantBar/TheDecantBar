@@ -117,6 +117,8 @@ export const getAdminOrders = async (req, res) => {
       params.push(`%${search.trim().toLowerCase()}%`);
       query += ` AND (
         LOWER(o.order_number) LIKE $${params.length}
+        OR LOWER(o.cashfree_order_id) LIKE $${params.length}
+        OR LOWER(o.cashfree_payment_id) LIKE $${params.length}
         OR LOWER(o.razorpay_order_id) LIKE $${params.length}
         OR LOWER(o.razorpay_payment_id) LIKE $${params.length}
         OR LOWER(o.customer_name) LIKE $${params.length}

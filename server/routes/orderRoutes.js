@@ -1,6 +1,6 @@
 import express from "express";
 import {
-  createRazorpayOrder,
+  createCashfreeOrder,
   verifyPaymentAndCreateOrder,
   createCodOrder,
   retrySavedPayment,
@@ -13,7 +13,7 @@ import { protect, adminOnly } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-router.post("/create-razorpay-order", protect, createRazorpayOrder);
+router.post("/create-cashfree-order", protect, createCashfreeOrder);
 router.post("/verify-payment", protect, verifyPaymentAndCreateOrder);
 router.post("/:id/retry-payment", protect, retrySavedPayment);
 router.post("/cod", protect, createCodOrder);

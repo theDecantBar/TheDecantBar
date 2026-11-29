@@ -84,7 +84,9 @@ export function generateCustomerOrderEmailHtml({ order, items }) {
     (order.payment_method || "").toLowerCase().includes("cod") ||
     (order.payment_method || "").toLowerCase().includes("cash");
 
-  const paymentMethodLabel = isCod ? "Cash on Delivery (COD)" : "Online Payment (Razorpay)";
+  const paymentMethodLabel = isCod
+    ? "Cash on Delivery (COD)"
+    : order.payment_method || "Online Payment (Cashfree)";
   const paymentStatusLabel = isCod ? "Due upon Delivery" : (order.payment_status || "Paid");
   const paymentStatusColor = isCod ? "#e5c07b" : "#4ade80";
 
@@ -245,7 +247,7 @@ export function generateCustomerOrderEmailHtml({ order, items }) {
                 ${
                   isCod
                     ? '<div style="font-size: 11px; color: #e5c07b; margin-top: 6px;">Please keep exact cash or UPI ready for delivery.</div>'
-                    : '<div style="font-size: 11px; color: #4ade80; margin-top: 6px;">Payment verified securely via Razorpay.</div>'
+                    : '<div style="font-size: 11px; color: #4ade80; margin-top: 6px;">Payment verified securely online.</div>'
                 }
               </td>
               
@@ -333,7 +335,9 @@ export function generateCustomerOrderEmailText({ order, items }) {
   const isCod =
     (order.payment_method || "").toLowerCase().includes("cod") ||
     (order.payment_method || "").toLowerCase().includes("cash");
-  const paymentMethodLabel = isCod ? "Cash on Delivery (COD)" : "Online Payment (Razorpay)";
+  const paymentMethodLabel = isCod
+    ? "Cash on Delivery (COD)"
+    : order.payment_method || "Online Payment (Cashfree)";
 
   const itemsList = (items || [])
     .map(

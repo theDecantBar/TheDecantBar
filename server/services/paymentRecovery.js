@@ -1,21 +1,19 @@
 import crypto from "node:crypto";
 import pool from "../config/db.js";
 import { checkAdminPayment } from "../controllers/orderController.js";
+import { getCashfreeConfig } from "./cashfreeService.js";
 
 // Durable per-order leases allow overlapping invocations and recover after a crash.
 export async function recoverPayments({ maxOrders = 20, budgetMs = 35000 } = {}) {
-  const key = process.env.RAZORPAY_KEY_ID || "";
-  if (!/^rzp_(test|live)_/.test(key) || !process.env.RAZORPAY_KEY_SECRET) {
-    throw new Error("Razorpay credentials are not configured.");
-  }
-  const mode = key.startsWith("rzp_live_") ? "live" : "test";
+  getCashfreeConfig();
+  const mode = "test";
   const started = Date.now();
   const summary = { checked: 0, errors: 0 };
   while (summary.checked < maxOrders && Date.now() - started < budgetMs) {
     const claimed = await pool.query(
       `WITH candidate AS (
          SELECT id FROM orders
-         WHERE razorpay_order_id IS NOT NULL AND (payment_mode = $1 OR payment_mode IS NULL)
+         WHERE cashfree_order_id IS NOT NULL AND (payment_mode = $1 OR payment_mode IS NULL)
            AND (payment_check_after IS NULL OR payment_check_after <= NOW())
            AND (order_status = 'Awaiting payment'
              OR (payment_status IN ('Paid', 'Partially refunded') AND created_at > NOW() - interval '180 days'))
@@ -23,7 +21,8 @@ export async function recoverPayments({ maxOrders = 20, budgetMs = 35000 } = {})
          FOR UPDATE SKIP LOCKED LIMIT 1
        )
        UPDATE orders o SET payment_check_after = NOW() + interval '5 minutes'
-       FROM candidate c WHERE o.id = c.id RETURNING o.id`, [mode]
+       FROM candidate c WHERE o.id = c.id RETURNING o.id`,
+      [mode]
     );
     if (!claimed.rows.length) break;
     const id = claimed.rows[0].id;
@@ -47,7 +46,7 @@ export async function recoverPayments({ maxOrders = 20, budgetMs = 35000 } = {})
            WHEN order_status = 'Awaiting payment' THEN interval '5 minutes'
            ELSE interval '1 day' END,
          payment_check_error = $3 WHERE id = $1`,
-      [id, failed, failed ? `Payment check returned HTTP ${code}; check with Razorpay or contact support.` : null]
+      [id, failed, failed ? `Payment check returned HTTP ${code}; check with Cashfree Sandbox or contact support.` : null]
     );
     summary.checked++;
     if (failed) summary.errors++;

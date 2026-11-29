@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { useAuth } from "../context/AuthContext";
-import { loadRazorpayScript, onlinePaymentsEnabled } from "../services/razorpayCheckout";
+import { openCashfreeCheckout, onlinePaymentsEnabled } from "../services/cashfreeCheckout";
 import { retrySavedPayment, verifyPaymentAndPlaceOrder, fetchMyOrders, updateProfile, changePassword } from "../services/authApi";
 
 export default function Account() {
@@ -35,39 +35,65 @@ export default function Account() {
     const note = text => setPaymentNote({ id: order.id, text });
     const refresh = async () => setOrders(await fetchMyOrders(token));
     try {
-      const saved = await retrySavedPayment(order.id, token);
+      const saved = await retrySavedPayment(order.id, token, { returnTarget: "account" });
       if (saved.order) {
         await refresh();
         note("Payment confirmed.");
         setCheckingOrder(null);
         return;
       }
-      if (!await loadRazorpayScript()) throw new Error("Could not open Razorpay. Try again when connected.");
-      const checkout = new window.Razorpay({
-        key: saved.keyId, order_id: saved.orderId, amount: saved.amount, currency: saved.currency,
-        name: "The Decant Bar", description: `Order ${saved.orderNumber}`,
-        prefill: { name: order.customer_name, email: order.customer_email, contact: order.customer_phone },
-        handler: async response => {
-          try {
-            await verifyPaymentAndPlaceOrder(response, token);
-            await refresh();
-            note("Payment confirmed.");
-          } catch {
-            note("Checking your payment. Refresh My orders before paying again.");
-          } finally {
-            setCheckingOrder(null);
-          }
-        },
-        modal: { ondismiss: () => { note("Your order is saved. You can check its payment here."); setCheckingOrder(null); } },
+      const result = await openCashfreeCheckout({
+        paymentSessionId: saved.paymentSessionId,
+        redirectTarget: "_modal",
       });
-      checkout.on("payment.failed", () => note("Payment failed. You can retry this order."));
-      checkout.open();
+      if (result?.error) {
+        note("Payment was not completed. Your order is saved and you can retry here.");
+        setCheckingOrder(null);
+        return;
+      }
+      if (result?.paymentDetails) {
+        try {
+          const verified = await verifyPaymentAndPlaceOrder({ orderId: saved.orderId }, token);
+          await refresh();
+          if (verified?.status === "PENDING") {
+            note("Payment is currently processing. Please check back shortly.");
+          } else {
+            note("Payment confirmed.");
+          }
+        } catch (verifyErr) {
+          await refresh().catch(() => {});
+          note(verifyErr.message || "Checking your payment. Refresh My orders before paying again.");
+        } finally {
+          setCheckingOrder(null);
+        }
+      }
     } catch (error) {
       note(error.message);
       setCheckingOrder(null);
       refresh().catch(() => {});
     }
   }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cfOrderId = params.get("cf_order_id");
+    if (!cfOrderId || !token) return;
+    let active = true;
+    (async () => {
+      try {
+        await verifyPaymentAndPlaceOrder({ orderId: cfOrderId }, token);
+        if (active) {
+          setOrders(await fetchMyOrders(token));
+        }
+      } catch {
+        // Order list refresh handles latest state
+      } finally {
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, "", cleanUrl);
+      }
+    })();
+    return () => { active = false; };
+  }, [token]);
 
   // Profile Form State initialized directly from user
   const [profileForm, setProfileForm] = useState(() => ({
@@ -393,7 +419,7 @@ export default function Account() {
                                 })}
                               </span>
                               <span>·</span>
-                              <span className="uppercase">{order.payment_method === "cod" ? "Cash on Delivery" : (order.payment_method || "Online (Razorpay)")}</span>
+                              <span className="uppercase">{order.payment_method === "cod" ? "Cash on Delivery" : (order.payment_method || "Online (Cashfree)")}</span>
                             </div>
                           </div>
 

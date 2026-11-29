@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   ShieldCheck,
@@ -19,8 +19,9 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useOffers } from "../context/OffersContext";
 import {
-  createRazorpayOrderApi,
+  createCashfreeOrderApi,
   verifyPaymentAndPlaceOrder,
+  retrySavedPayment,
 } from "../services/authApi";
 import {
   calculateShippingFee,
@@ -28,7 +29,7 @@ import {
   calculateOrderTotal,
 } from "../utils/shipping";
 
-import { loadRazorpayScript, onlinePaymentsEnabled } from "../services/razorpayCheckout";
+import { openCashfreeCheckout, onlinePaymentsEnabled } from "../services/cashfreeCheckout";
 
 export default function Checkout() {
   const { cartItems, cartCount, cartSubtotal, clearCart } = useCart();
@@ -54,9 +55,10 @@ export default function Checkout() {
   const [errorMessage, setErrorMessage] = useState("");
   const [savedReference, setSavedReference] = useState("");
   const [completedOrder, setCompletedOrder] = useState(null);
-  const [pendingRazorpayOrder, setPendingRazorpayOrder] = useState(null);
+  const [pendingCashfreeOrder, setPendingCashfreeOrder] = useState(null);
   const [pendingOrderPayloadKey, setPendingOrderPayloadKey] = useState(null);
   const [paymentVerificationPending, setPaymentVerificationPending] = useState(false);
+  const [paymentState, setPaymentState] = useState("ready");
 
   const fullNameRef = useRef(null);
   const phoneRef = useRef(null);
@@ -185,8 +187,8 @@ export default function Checkout() {
     setFormData((prev) => ({ ...prev, [name]: nextValue }));
 
     // Invalidate stale pending order so it will not be reused if checkout details change
-    if (pendingRazorpayOrder) {
-      setPendingRazorpayOrder(null);
+    if (pendingCashfreeOrder) {
+      setPendingCashfreeOrder(null);
       setPendingOrderPayloadKey(null);
       setSavedReference("");
     }
@@ -286,26 +288,32 @@ export default function Checkout() {
     };
 
     // -------------------------------------------------------------
-    // Online Payment via Razorpay Flow
+    // Online Payment via Cashfree Sandbox Flow
     // -------------------------------------------------------------
     try {
-      // 1. Ensure Razorpay Checkout script is loaded
-      const isScriptLoaded = await loadRazorpayScript();
-      if (!isScriptLoaded || !window.Razorpay) {
-        throw new Error(
-          "Razorpay payment gateway failed to load. Please check your internet connection."
-        );
-      }
-
-      // 2. Request backend to create Razorpay Order (prices verified server-side)
-      // Reuse an existing pending order only if checkout data and cart have not changed
+      // 1. Request backend to create Cashfree Sandbox Order & Payment Session
       const currentPayloadKey = JSON.stringify({ cleanPayload, items: itemPayload });
-      let rzpOrderData = null;
+      let cfOrderData = null;
 
-      if (pendingRazorpayOrder && pendingOrderPayloadKey === currentPayloadKey) {
-        rzpOrderData = pendingRazorpayOrder;
+      if (pendingCashfreeOrder && pendingOrderPayloadKey === currentPayloadKey) {
+        setPaymentState("creating_session");
+        cfOrderData = await retrySavedPayment(
+          pendingCashfreeOrder.dbOrderId,
+          token,
+          { returnTarget: "checkout" }
+        );
+        if (cfOrderData?.order) {
+          buildAndShowCompletedOrder(cfOrderData.order, cleanPayload);
+          return;
+        }
+        cfOrderData = {
+          ...pendingCashfreeOrder,
+          ...cfOrderData,
+        };
+        setPendingCashfreeOrder(cfOrderData);
       } else {
-        rzpOrderData = await createRazorpayOrderApi(
+        setPaymentState("creating_session");
+        cfOrderData = await createCashfreeOrderApi(
           {
             ...cleanPayload,
             items: itemPayload,
@@ -313,115 +321,179 @@ export default function Checkout() {
           token
         );
 
-        if (!rzpOrderData || !rzpOrderData.orderId) {
+        if (!cfOrderData || !cfOrderData.paymentSessionId || !cfOrderData.orderId) {
           throw new Error("Unable to initialize secure payment. Please try again.");
         }
 
-        // Save the complete order response and payload snapshot for payment retries
-        setPendingRazorpayOrder(rzpOrderData);
+        setPendingCashfreeOrder(cfOrderData);
         setPendingOrderPayloadKey(currentPayloadKey);
-        setSavedReference(rzpOrderData.orderNumber);
+        setSavedReference(cfOrderData.orderNumber);
       }
 
-      // 3. Launch Razorpay Checkout Modal
-      const options = {
-        key: rzpOrderData.keyId,
-        amount: rzpOrderData.amount,
-        currency: rzpOrderData.currency || "INR",
-        name: "The Decant Bar",
-        description: `Order ${rzpOrderData.orderNumber}`,
-        image: "/images/brand/decant-bar-monogram.png",
-        order_id: rzpOrderData.orderId,
-        handler: async function (response) {
-          try {
-            setIsSubmitting(true);
+      sessionStorage.setItem(
+        "tdb_pending_cf_order",
+        JSON.stringify({
+          orderId: cfOrderData.orderId,
+          orderNumber: cfOrderData.orderNumber,
+          customer: cleanPayload,
+        })
+      );
 
-            // 4. Cryptographically verify signature and store order on backend
-            const verifyPayload = {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            };
+      // 2. Launch Cashfree Hosted Checkout (Sandbox)
+      setPaymentState("redirecting");
+      const result = await openCashfreeCheckout({
+        paymentSessionId: cfOrderData.paymentSessionId,
+        redirectTarget: "_modal",
+      });
 
-            const res = await verifyPaymentAndPlaceOrder(verifyPayload, token);
-
-            const orderSummary = {
-              orderNumber: res.order?.orderNumber || "CONFIRMED",
-              items: res.order?.items || [...cartItems],
-              total: res.order?.total ? Number(res.order.total) : finalTotal,
-              subtotal: res.order?.subtotal ? Number(res.order.subtotal) : cartSubtotal,
-              discountAmount: res.order?.discountAmount !== undefined ? Number(res.order.discountAmount) : discountAmount,
-              shippingFee: res.order?.shippingFee !== undefined ? Number(res.order.shippingFee) : shippingFee,
-              customer: {
-                ...cleanPayload,
-                paymentMethod: "Online (Razorpay)",
-                paymentStatus: "Paid",
-              },
-              paymentId: response.razorpay_payment_id,
-              date: new Date().toLocaleDateString("en-IN", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              }),
-            };
-
-            setCompletedOrder(orderSummary);
-            setPendingRazorpayOrder(null);
-            setPendingOrderPayloadKey(null);
-            setSavedReference("");
-            setPaymentVerificationPending(false);
-            clearCart();
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          } catch (verificationErr) {
-            console.error("Payment confirmation error:", verificationErr);
-
-            // Do not allow another payment attempt until this payment is checked
-            setPaymentVerificationPending(true);
-
-            setErrorMessage(
-              `Payment was initiated, but confirmation could not be completed. Please check My orders for ${rzpOrderData.orderNumber} before attempting another payment. Payment reference: ${response.razorpay_payment_id}.`
-            );
-          } finally {
-            setIsSubmitting(false);
-          }
-        },
-        prefill: {
-          name: cleanPayload.fullName,
-          email: cleanPayload.email,
-          contact: cleanPayload.phone,
-        },
-        notes: {
-          shippingAddress: `${cleanPayload.address}, ${cleanPayload.city}, ${cleanPayload.state} - ${cleanPayload.pincode}`,
-        },
-        theme: {
-          color: "#c6a15b",
-          backdrop_color: "#11110f",
-        },
-        modal: {
-          ondismiss: function () {
-            setIsSubmitting(false);
-            setErrorMessage(
-              `Payment was not completed. Your order ${rzpOrderData.orderNumber} is saved. You can retry payment below.`
-            );
-          },
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on("payment.failed", function (failResponse) {
+      if (result?.error) {
+        setPaymentState("cancelled");
         setIsSubmitting(false);
         setErrorMessage(
-          failResponse.error?.description ||
-            "Online payment was declined or failed. Please try a different card, UPI app, or netbanking account."
+          `Payment was not completed. Your order ${cfOrderData.orderNumber} is saved. You can retry payment below.`
         );
-      });
-      rzp.open();
+        return;
+      }
+
+      if (result?.paymentDetails) {
+        setPaymentState("processing");
+        await verifyCashfreeOrderOnBackend(cfOrderData.orderId, cleanPayload, cfOrderData.orderNumber);
+      } else if (result?.redirect) {
+        setPaymentState("redirecting");
+      }
     } catch (err) {
       console.error("Order initiation error:", err);
+      setPaymentState("failed");
       setErrorMessage(err.message || "Failed to initiate payment. Please try again.");
       setIsSubmitting(false);
     }
   };
+
+  const buildAndShowCompletedOrder = useCallback(
+    (verifiedOrder, fallbackCustomer = null) => {
+      const cust = fallbackCustomer || {
+        fullName: verifiedOrder.customerName || "",
+        email: verifiedOrder.customerEmail || "",
+        phone: verifiedOrder.customerPhone || "",
+        address: verifiedOrder.shippingAddress || "",
+        city: verifiedOrder.city || "",
+        state: verifiedOrder.state || "",
+        pincode: verifiedOrder.pincode || "",
+      };
+
+      const orderSummary = {
+        orderNumber: verifiedOrder.orderNumber || "CONFIRMED",
+        items: verifiedOrder.items || [...cartItems],
+        total: verifiedOrder.total ? Number(verifiedOrder.total) : finalTotal,
+        subtotal: verifiedOrder.subtotal ? Number(verifiedOrder.subtotal) : cartSubtotal,
+        discountAmount:
+          verifiedOrder.discountAmount !== undefined
+            ? Number(verifiedOrder.discountAmount)
+            : discountAmount,
+        shippingFee:
+          verifiedOrder.shippingFee !== undefined
+            ? Number(verifiedOrder.shippingFee)
+            : shippingFee,
+        customer: {
+          ...cust,
+          paymentMethod: verifiedOrder.paymentMethod || "Online (Cashfree)",
+          paymentStatus: verifiedOrder.paymentStatus || "Paid",
+        },
+        paymentId: verifiedOrder.cashfreePaymentId || verifiedOrder.cashfreeOrderId || "",
+        date: new Date().toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }),
+      };
+
+      setCompletedOrder(orderSummary);
+      setPendingCashfreeOrder(null);
+      setPendingOrderPayloadKey(null);
+      setSavedReference("");
+      setPaymentVerificationPending(false);
+      setPaymentState("succeeded");
+      sessionStorage.removeItem("tdb_pending_cf_order");
+      clearCart();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [cartItems, cartSubtotal, clearCart, discountAmount, finalTotal, shippingFee]
+  );
+
+  const verifyCashfreeOrderOnBackend = useCallback(
+    async (cfOrderId, fallbackCustomer = null, fallbackOrderNumber = "") => {
+      setIsSubmitting(true);
+      setPaymentState("processing");
+      setErrorMessage("");
+      try {
+        const res = await verifyPaymentAndPlaceOrder({ orderId: cfOrderId }, token);
+        if (res?.order) {
+          buildAndShowCompletedOrder(res.order, fallbackCustomer);
+          return;
+        }
+        if (res?.status === "PENDING") {
+          setPaymentState("pending");
+          setPaymentVerificationPending(true);
+          setErrorMessage(
+            res.message ||
+              `Your payment for ${fallbackOrderNumber || cfOrderId} is still processing. Please check My orders shortly.`
+          );
+          return;
+        }
+      } catch (verificationErr) {
+        console.error("Payment confirmation error:", verificationErr);
+        const statusFlag = verificationErr?.data?.status;
+        if (statusFlag === "CANCELLED") {
+          setPaymentState("cancelled");
+          setErrorMessage(
+            verificationErr.message ||
+              `Payment was cancelled. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
+          );
+        } else if (statusFlag === "FAILED" || statusFlag === "EXPIRED") {
+          setPaymentState("failed");
+          if (statusFlag === "EXPIRED") {
+            setPendingCashfreeOrder(null);
+          }
+          setErrorMessage(
+            verificationErr.message ||
+              `Payment failed. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
+          );
+        } else {
+          setPaymentState("verification_error");
+          setPaymentVerificationPending(true);
+          setErrorMessage(
+            `Payment was initiated, but confirmation could not be completed. Please check My orders for ${
+              fallbackOrderNumber || cfOrderId
+            } before attempting another payment.`
+          );
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [buildAndShowCompletedOrder, token]
+  );
+
+  // Handle return_url redirect from Cashfree Hosted Checkout (?cf_order_id=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cfOrderId = params.get("cf_order_id") || params.get("order_id");
+    if (!cfOrderId || !token) return;
+
+    let cached = null;
+    try {
+      cached = JSON.parse(sessionStorage.getItem("tdb_pending_cf_order") || "null");
+    } catch {
+      cached = null;
+    }
+
+    window.history.replaceState({}, "", window.location.pathname);
+    verifyCashfreeOrderOnBackend(
+      cfOrderId,
+      cached?.orderId === cfOrderId ? cached.customer : null,
+      cached?.orderId === cfOrderId ? cached.orderNumber : ""
+    );
+  }, [token, verifyCashfreeOrderOnBackend]);
 
   // 1. Order Completed Screen
   if (completedOrder) {
@@ -464,7 +536,7 @@ export default function Checkout() {
             <div className="flex justify-between">
               <span>Payment Method:</span>
               <span className="text-[#c6a15b] font-medium uppercase tracking-wider">
-                Online Payment via Razorpay
+                {completedOrder.customer?.paymentMethod || "Online Payment via Cashfree"}
               </span>
             </div>
             <div className="flex justify-between">
@@ -540,7 +612,21 @@ export default function Checkout() {
     );
   }
 
-  // 2. Empty Bag Guard
+  // 2. Empty Bag Guard (skip if currently verifying a returned Cashfree payment)
+  if (cartItems.length === 0 && paymentState === "processing") {
+    return (
+      <Container className="py-24 sm:py-32">
+        <div className="mx-auto max-w-md text-center">
+          <Loader2 size={36} className="mx-auto mb-6 animate-spin text-[#c6a15b]" />
+          <h1 className="font-display text-3xl text-[#f4efe6]">Verifying Payment...</h1>
+          <p className="mt-3 text-xs sm:text-sm text-[#8e8a82]">
+            Please wait while we confirm your payment with Cashfree Sandbox.
+          </p>
+        </div>
+      </Container>
+    );
+  }
+
   if (cartItems.length === 0) {
     return (
       <Container className="py-24 sm:py-32">
@@ -894,7 +980,7 @@ export default function Checkout() {
               <div className="space-y-4">
 
 
-                {/* Option 2: Pay Online (Razorpay) */}
+                {/* Option 2: Pay Online (Cashfree) */}
                 {onlinePaymentsEnabled ? (<label
                   className={`block cursor-pointer rounded-2xl border p-5 transition-all ${
                     formData.paymentMethod === "online"
@@ -920,7 +1006,7 @@ export default function Checkout() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold uppercase tracking-wider text-[#f4efe6]">
-                            Pay Online (Razorpay)
+                            Pay Online (Cashfree)
                           </span>
                           <span className="rounded-full border border-[#c6a15b]/35 bg-[#c6a15b]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#d8c08a] uppercase tracking-wider">
                             Instant Confirmation
@@ -981,7 +1067,11 @@ export default function Checkout() {
               <span className="flex items-center gap-2">
                 {isSubmitting && <Loader2 size={16} className="animate-spin text-[#11110f]" />}
                 {isSubmitting
-                  ? "Opening Secure Checkout..."
+                  ? paymentState === "creating_session"
+                    ? "Creating Payment Session..."
+                    : paymentState === "processing"
+                    ? "Verifying Payment..."
+                    : "Redirecting to Cashfree..."
                   : `Pay Online & Place Order · ₹${finalTotal}`}
               </span>
               {!isSubmitting && <ArrowRight size={16} />}

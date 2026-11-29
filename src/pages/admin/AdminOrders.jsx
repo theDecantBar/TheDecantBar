@@ -209,8 +209,8 @@ export default function AdminOrders() {
             />
             <input
               type="search"
-              aria-label="Search orders by order number, customer details, or Razorpay reference"
-              placeholder="Search order number, customer, or Razorpay reference"
+              aria-label="Search orders by order number, customer details, or payment reference"
+              placeholder="Search order number, customer, or payment reference"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-2xl bg-[#171715] border border-white/10 pl-11 pr-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] focus:border-[#c6a15b] focus:outline-none"
@@ -336,30 +336,41 @@ export default function AdminOrders() {
                   </div>
                   {isCod ? (
                     <div className="sm:col-span-2">
-                      <dt className="text-[#8e8a82]">Razorpay reference</dt>
+                      <dt className="text-[#8e8a82]">Payment reference</dt>
                       <dd className="mt-1 text-[#c5c1b9]">Not applicable for cash on delivery</dd>
                     </div>
+                  ) : order.cashfree_order_id ? (
+                    <>
+                      <div>
+                        <dt className="text-[#8e8a82]">Cashfree order ID</dt>
+                        <dd className="mt-1 select-all break-all font-mono text-[#f4efe6]">{order.cashfree_order_id}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-[#8e8a82]">Cashfree payment ID</dt>
+                        <dd className="mt-1 select-all break-all font-mono text-[#f4efe6]">{order.cashfree_payment_id || "Not recorded"}</dd>
+                      </div>
+                    </>
                   ) : (
                     <>
                       <div>
-                        <dt className="text-[#8e8a82]">Razorpay order ID</dt>
+                        <dt className="text-[#8e8a82]">Razorpay order ID (Historical)</dt>
                         <dd className="mt-1 select-all break-all font-mono text-[#f4efe6]">{order.razorpay_order_id || "Not recorded"}</dd>
                       </div>
                       <div>
-                        <dt className="text-[#8e8a82]">Razorpay payment ID</dt>
+                        <dt className="text-[#8e8a82]">Razorpay payment ID (Historical)</dt>
                         <dd className="mt-1 select-all break-all font-mono text-[#f4efe6]">{order.razorpay_payment_id || "Not recorded"}</dd>
                       </div>
                     </>
                   )}
                 </dl>
 
-                {order.razorpay_order_id && <div className="px-5 pb-4 text-xs">
+                {order.cashfree_order_id && <div className="px-5 pb-4 text-xs">
                   <button type="button" onClick={() => checkPayment(order.id)} disabled={checkingPayment !== null}
                     className="text-[#c6a15b] underline disabled:opacity-50">
-                    {checkingPayment === order.id ? "Checking payment..." : "Check with Razorpay"}
+                    {checkingPayment === order.id ? "Checking payment..." : "Check with Cashfree Sandbox"}
                   </button>
                   {Number(order.refunded_amount) > 0 && <p className="mt-2">Refunded amount INR {Number(order.refunded_amount).toFixed(2)}</p>}
-                  <p className="mt-2 text-[#8e8a82]">For a refund, use the Razorpay dashboard, then check here to update the payment record. Cancelling a shipment does not issue a refund.</p>
+                  <p className="mt-2 text-[#8e8a82]">For a refund, use the Cashfree Sandbox dashboard, then check here to update the payment record. Cancelling a shipment does not issue a refund.</p>
                   {order.payment_check_error && <p role="status" className="mt-2 text-amber-300">{order.payment_check_error}</p>}
                   {paymentFeedback[order.id] && <p role="status" className="mt-2">{paymentFeedback[order.id]}</p>}
                 </div>}
@@ -448,7 +459,7 @@ export default function AdminOrders() {
                     {["Awaiting payment", "Stock review"].includes(order.order_status) ? (
                       <p className="text-sm text-amber-300">
                         {order.order_status === "Stock review"
-                          ? "Payment received, but stock could not be allocated. Contact the customer and resolve stock or refund in Razorpay before dispatch."
+                          ? "Payment received, but stock could not be allocated. Contact the customer and resolve stock or refund in Cashfree before dispatch."
                           : "Waiting for payment confirmation before dispatch."}
                       </p>
                     ) : <OrderFulfillmentForm

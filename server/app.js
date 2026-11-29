@@ -15,7 +15,7 @@ import { protect, adminOnly } from "./middleware/authMiddleware.js";
 import { getPrimaryAdminEmail } from "./config/adminConfig.js";
 import productRoutes from "./routes/productRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
-import { receiveRazorpayWebhook } from "./controllers/orderController.js";
+import { receiveCashfreeWebhook } from "./controllers/orderController.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import productReviewRoutes from "./routes/productReviewRoutes.js";
@@ -107,9 +107,9 @@ app.use(cors(corsOptions));
 app.get("/api/jobs/payment-recovery", paymentRecoveryJob);
 
 app.post(
-  "/api/orders/razorpay-webhook",
+  "/api/orders/cashfree-webhook",
   express.raw({ type: "application/json", limit: "256kb" }),
-  receiveRazorpayWebhook
+  receiveCashfreeWebhook
 );
 
 app.use(express.json({ limit: "10mb" }));

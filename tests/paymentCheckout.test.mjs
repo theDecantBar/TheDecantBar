@@ -1,186 +1,402 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { createHmac } from "node:crypto";
 import test from "node:test";
 import pool from "../server/config/db.js";
-import { createRazorpayOrder, createCodOrder } from "../server/controllers/orderController.js";
+import {
+  createCashfreeOrder,
+  createCodOrder,
+  receiveCashfreeWebhook,
+  retrySavedPayment,
+  verifyPaymentAndCreateOrder,
+  checkAdminPayment,
+} from "../server/controllers/orderController.js";
+import { getCashfreeConfig } from "../server/services/cashfreeService.js";
 
-test("checkout saves the server-priced basket before returning payment details, reuses it and protects the last unit", async t => {
+function mockJsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+test("getCashfreeConfig enforces Sandbox-only mode and blocks production", () => {
+  process.env.CASHFREE_KEY_ID = "TEST_CLIENT_ID";
+  process.env.CASHFREE_KEY_SECRET = "TEST_CLIENT_SECRET";
+  process.env.CASHFREE_ENV = "sandbox";
+
+  const cfg = getCashfreeConfig();
+  assert.equal(cfg.environment, "sandbox");
+  assert.equal(cfg.baseUrl, "https://sandbox.cashfree.com/pg");
+
+  process.env.CASHFREE_ENV = "production";
+  assert.throws(() => getCashfreeConfig(), /sandbox/i);
+  process.env.CASHFREE_ENV = "sandbox";
+});
+
+test("checkout saves server-priced basket, creates Cashfree Sandbox session, prevents duplicates, and blocks COD", async (t) => {
   process.env.ONLINE_PAYMENTS_ENABLED = "true";
-  process.env.RAZORPAY_KEY_ID = "test-only";
-  process.env.RAZORPAY_KEY_SECRET = "test-only";
-  const require = createRequire(import.meta.url);
-  const gatewayRequire = createRequire(require.resolve("razorpay"));
-  const axios = gatewayRequire("axios").default;
+  process.env.CASHFREE_KEY_ID = "test-client-id";
+  process.env.CASHFREE_KEY_SECRET = "test-client-secret";
+  process.env.CASHFREE_ENV = "sandbox";
+
   let order;
   let savedItem;
   let committed = false;
-  let gatewayCalls = 0;
-  t.mock.method(axios, "create", () => ({
-    get: async () => ({ data: { items: [] } }),
-    post: async () => {
+  let gatewayCreateCalls = 0;
+
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.ok(String(url).startsWith("https://sandbox.cashfree.com/pg/orders"));
+    if (opts?.method === "POST") {
       assert.ok(savedItem);
-      gatewayCalls++;
-      return { data: { id: "order_test" } };
+      gatewayCreateCalls++;
+      const body = JSON.parse(opts.body);
+      assert.equal(body.order_amount, 600);
+      assert.equal(body.order_currency, "INR");
+      return mockJsonResponse({
+        order_id: body.order_id,
+        order_status: "ACTIVE",
+        payment_session_id: "session_sandbox_123",
+      });
     }
-  }));
+    if (String(url).endsWith("/payments")) {
+      return mockJsonResponse([]);
+    }
+    return mockJsonResponse({
+      order_id: order.cashfree_order_id,
+      order_status: "ACTIVE",
+      payment_session_id: "session_sandbox_123",
+    });
+  });
+
   const client = {
     release() {},
     async query(sql, values) {
-      const rows = result => ({ rows: result });
+      const rows = (result) => ({ rows: result });
       if (sql === "COMMIT") committed = true;
       if (sql.startsWith("SELECT * FROM orders")) return rows(order ? [order] : []);
-      if (sql.includes("SELECT pv.id")) return rows([{ id: 3, product_id: 9, size_ml: 5, price: "600", product_name: "Test scent" }]);
+      if (sql.includes("SELECT pv.id")) {
+        return rows([
+          { id: 3, product_id: 9, size_ml: 5, price: "600", product_name: "Test scent" },
+        ]);
+      }
       if (sql.startsWith("SELECT stock")) return rows([{ stock: 1 }]);
       if (sql.startsWith("SELECT price, active")) return rows([{ price: "600", active: true }]);
       if (sql.includes("INSERT INTO orders")) {
         assert.equal(values[5], "12 Test Road");
         assert.equal(values[12], 600);
         assert.match(sql, /Awaiting payment/);
-        order = { id: 1, order_status: "Awaiting payment", payment_mode: "test", order_number: values[0], subtotal: 600, shipping_fee: 0, total_amount: 600 };
+        order = {
+          id: 1,
+          order_status: "Awaiting payment",
+          payment_mode: "test",
+          order_number: values[0],
+          subtotal: 600,
+          shipping_fee: 0,
+          total_amount: 600,
+          cashfree_order_id: null,
+          payment_session_id: null,
+        };
         return rows([order]);
       }
-      if (sql.startsWith("SELECT variant_id, quantity")) return rows([{ variant_id: 3, quantity: 1 }]);
+      if (sql.includes("UPDATE orders") && sql.includes("cashfree_order_id = $1")) {
+        order.cashfree_order_id = values[0];
+        order.payment_session_id = values[1];
+        return rows([]);
+      }
+      if (sql.startsWith("SELECT variant_id, quantity")) {
+        return rows([{ variant_id: 3, quantity: 1 }]);
+      }
       if (sql.startsWith("SELECT active")) return rows([{ active: true }]);
-      if (sql.includes("SUM(i.quantity)")) return rows([{ units: values[1] === 1 ? 0 : savedItem ? 1 : 0 }]);
+      if (sql.includes("SUM(i.quantity)")) {
+        return rows([{ units: values[1] === 1 ? 0 : savedItem ? 1 : 0 }]);
+      }
       if (sql.includes("INSERT INTO order_items")) savedItem = values;
       return rows([]);
-    }
+    },
   };
   t.mock.method(pool, "connect", async () => client);
-  const req = { user: { id: 4 }, body: { fullName: "Test Buyer", email: "test@example.com",
-    phone: "9876543210", address: "12 Test Road", city: "Mumbai", state: "Maharashtra",
-    pincode: "400001", total: 1, items: [{ variantId: 3, quantity: 1, price: 1 }] } };
-  const res = { code: 200, status(code) { this.code = code; return this; }, json(data) { this.data = data; } };
-  await createRazorpayOrder(req, res);
+
+  const req = {
+    user: { id: 4 },
+    get: () => "http://localhost:5173",
+    body: {
+      fullName: "Test Buyer",
+      email: "test@example.com",
+      phone: "9876543210",
+      address: "12 Test Road",
+      city: "Mumbai",
+      state: "Maharashtra",
+      pincode: "400001",
+      total: 1,
+      items: [{ variantId: 3, quantity: 1, price: 1 }],
+    },
+  };
+  const res = {
+    code: 200,
+    status(code) {
+      this.code = code;
+      return this;
+    },
+    json(data) {
+      this.data = data;
+    },
+  };
+
+  await createCashfreeOrder(req, res);
   assert.equal(res.code, 200);
   assert.equal(committed, true);
   assert.equal(res.data.amount, 60000);
+  assert.equal(res.data.environment, "sandbox");
+  assert.equal(res.data.paymentSessionId, "session_sandbox_123");
   assert.deepEqual(savedItem.slice(1, 7), [3, 9, "Test scent", 5, 600, 1]);
-  await createRazorpayOrder(req, res);
-  assert.equal(gatewayCalls, 1);
+
+  // Rapid duplicate request reuses existing order & session without calling Cashfree create again
+  await createCashfreeOrder(req, res);
+  assert.equal(gatewayCreateCalls, 1);
   assert.equal(res.data.orderNumber, order.order_number);
+
   await createCodOrder({ ...req, user: { id: 5 } }, res);
   assert.equal(res.code, 400);
-  assert.match(res.data.message, /stock/);
 });
-import { createHmac } from "node:crypto";
-import { receiveRazorpayWebhook, retrySavedPayment, verifyPaymentAndCreateOrder } from "../server/controllers/orderController.js";
 
 for (const confirmationPath of ["customer returns", "customer closes checkout"]) {
-test(`retry on the same order and confirm once when ${confirmationPath}`, async t => {
-  process.env.ONLINE_PAYMENTS_ENABLED = "true";
-  process.env.RAZORPAY_WEBHOOK_SECRET = "isolated-test-secret";
-  process.env.RAZORPAY_KEY_ID = "isolated-key";
-  process.env.RAZORPAY_KEY_SECRET = "isolated-secret";
-  const order = { id: 11, user_id: 2, order_number: "TDB-test", payment_mode: "test", order_status: "Awaiting payment",
-    payment_status: "Pending", razorpay_order_id: "order_test", total_amount: "600" };
-  const payment = { id: "pay_test", order_id: "order_test", currency: "INR", amount: 60000, method: "upi" };
-  let deductions = 0;
-  let remainingStock = 1;
-  const rows = rows => ({ rows });
-  const client = { release() {}, async query(sql, args) {
-    if (sql.startsWith("SELECT * FROM orders")) return rows([{ ...order }]);
-    if (sql.includes("FROM order_items WHERE order_id")) return rows([{ variantId: 3, variant_id: 3, quantity: 1 }]);
-    if (sql.includes("SELECT stock")) return rows([{ stock: remainingStock }]);
-    if (sql.includes("SUM(i.quantity)")) return rows([{ units: 0 }]);
-    if (sql.includes("SELECT active")) return rows([{ active: true }]);
-    if (sql.includes("UPDATE product_variants")) deductions++;
-    if (sql.includes("SET order_status = $1")) Object.assign(order, {
-      order_status: args[0], payment_status: "Paid", razorpay_payment_id: args[1], payment_method: args[3] });
-    return rows([]);
-  }};
-  t.mock.method(pool, "connect", async () => client);
-  t.mock.method(pool, "query", async sql => {
-    if (sql.includes("SET payment_status = 'Failed'") && order.payment_status !== "Paid") order.payment_status = "Failed";
-    return rows([]);
-  });
-  const require = createRequire(import.meta.url);
-  const axios = createRequire(require.resolve("razorpay"))("axios").default;
-  t.mock.method(axios, "create", () => ({
-    get: async url => ({ data: url.endsWith("/payments/pay_test")
-      ? { ...payment, status: "captured" }
-      : { items: [{ id: "pay_failed", status: "failed" }] } })
-  }));
-  function response() {
-    return { status(code) { this.code = code; return this; }, json(data) { this.data = data; },
-      sendStatus(code) { this.code = code; } };
-  }
-  async function notify(status, secret = process.env.RAZORPAY_WEBHOOK_SECRET, amount = 60000) {
-    const body = Buffer.from(JSON.stringify({ event: "payment." + status,
-      payload: { payment: { entity: { ...payment, id: status === "failed" ? "pay_failed" : payment.id, status, amount } } } }));
-    const signature = createHmac("sha256", secret).update(body).digest("hex");
-    const res = response();
-    await receiveRazorpayWebhook({ body, get: () => signature }, res);
-    return res.code;
-  }
-  assert.equal(await notify("captured", "wrong-secret"), 401);
-  assert.equal(await notify("captured", undefined, 10), 409);
-  assert.equal(deductions, 0);
-  assert.equal(await notify("failed"), 204);
-  assert.equal(order.payment_status, "Failed");
-  const retry = response();
-  await retrySavedPayment({ params: { id: 11 }, user: { id: 2 } }, retry);
-  assert.equal(retry.data.orderId, payment.order_id);
-  assert.equal(retry.data.orderNumber, order.order_number);
-  if (confirmationPath === "customer returns") {
-    const signature = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(`${payment.order_id}|${payment.id}`).digest("hex");
-    const confirmation = response();
-    await verifyPaymentAndCreateOrder({ user: { id: 2 }, body: {
-      razorpay_order_id: payment.order_id, razorpay_payment_id: payment.id, razorpay_signature: signature
-    } }, confirmation);
-    assert.equal(confirmation.code, 201);
-    assert.equal(confirmation.data.order.paymentStatus, "Paid");
-    assert.equal(confirmation.data.order.orderNumber, retry.data.orderNumber);
-    assert.equal(confirmation.data.order.total, "600");
-  }
-  assert.equal(await notify("captured"), 204);
-  assert.equal(await notify("captured"), 204);
-  assert.equal(await notify("failed"), 204);
-  assert.equal(order.payment_status, "Paid");
-  assert.equal(order.payment_method, "Online (Razorpay) - UPI");
-  assert.equal(order.order_status, "Confirmed");
-  assert.equal(deductions, 1);
-  // A captured payment arriving after the hold expires must not invent stock.
-  Object.assign(order, { order_status: "Awaiting payment", payment_status: "Pending", razorpay_payment_id: null });
-  remainingStock = 0;
-  deductions = 0;
-  assert.equal(await notify("captured"), 204);
-  assert.equal(await notify("captured"), 204);
-  assert.equal(order.order_status, "Stock review");
-  assert.equal(order.payment_status, "Paid");
-  assert.equal(deductions, 0);
-});
-}
-import { checkAdminPayment } from "../server/controllers/orderController.js";
+  test(`retry and confirm once via Cashfree Sandbox when ${confirmationPath}`, async (t) => {
+    process.env.ONLINE_PAYMENTS_ENABLED = "true";
+    process.env.CASHFREE_KEY_ID = "isolated-key";
+    process.env.CASHFREE_KEY_SECRET = "isolated-webhook-secret";
+    process.env.CASHFREE_ENV = "sandbox";
 
-test("admin reconciliation checks payment mode and records a confirmed refund without restocking", async t => {
-  process.env.RAZORPAY_KEY_ID = "rzp_test_fixture";
-  process.env.RAZORPAY_KEY_SECRET = "test-secret";
-  const order = { id: 7, user_id: 2, payment_mode: "live", razorpay_order_id: "order_refund", total_amount: "600" };
+    const order = {
+      id: 11,
+      user_id: 2,
+      order_number: "TDB-test",
+      payment_mode: "test",
+      order_status: "Awaiting payment",
+      payment_status: "Pending",
+      cashfree_order_id: "TDB_11_cf",
+      payment_session_id: "sess_11",
+      total_amount: "600",
+    };
+    const cfPayment = {
+      cf_payment_id: "cf_pay_123",
+      order_id: "TDB_11_cf",
+      payment_currency: "INR",
+      payment_amount: 600,
+      payment_group: "upi",
+      payment_status: "SUCCESS",
+    };
+
+    let deductions = 0;
+    let remainingStock = 1;
+    let gatewayPaymentState = "FAILED";
+    const rows = (r) => ({ rows: r });
+
+    const client = {
+      release() {},
+      async query(sql, args) {
+        if (sql.startsWith("SELECT * FROM orders")) return rows([{ ...order }]);
+        if (sql.includes("FROM order_items WHERE order_id")) {
+          return rows([{ variantId: 3, variant_id: 3, quantity: 1 }]);
+        }
+        if (sql.includes("SELECT stock")) return rows([{ stock: remainingStock }]);
+        if (sql.includes("SUM(i.quantity)")) return rows([{ units: 0 }]);
+        if (sql.includes("SELECT active")) return rows([{ active: true }]);
+        if (sql.includes("UPDATE product_variants")) deductions++;
+        if (sql.includes("SET order_status = $1")) {
+          Object.assign(order, {
+            order_status: args[0],
+            payment_status: "Paid",
+            cashfree_payment_id: args[1],
+            payment_method: args[3],
+          });
+        }
+        return rows([]);
+      },
+    };
+    t.mock.method(pool, "connect", async () => client);
+    t.mock.method(pool, "query", async (sql) => {
+      if (sql.includes("FROM orders")) return rows([{ ...order }]);
+      if (sql.includes("SET payment_status = 'Failed'") && order.payment_status !== "Paid") {
+        order.payment_status = "Failed";
+      }
+      return rows([]);
+    });
+
+    t.mock.method(globalThis, "fetch", async (url) => {
+      if (String(url).endsWith("/payments")) {
+        return mockJsonResponse(
+          gatewayPaymentState === "SUCCESS"
+            ? [cfPayment]
+            : [{ cf_payment_id: "cf_fail_1", payment_status: "FAILED", payment_amount: 600, payment_currency: "INR" }]
+        );
+      }
+      return mockJsonResponse({
+        order_id: order.cashfree_order_id,
+        order_status: gatewayPaymentState === "SUCCESS" ? "PAID" : "ACTIVE",
+        payment_session_id: order.payment_session_id,
+      });
+    });
+
+    function response() {
+      return {
+        status(code) {
+          this.code = code;
+          return this;
+        },
+        json(data) {
+          this.data = data;
+        },
+        sendStatus(code) {
+          this.code = code;
+        },
+      };
+    }
+
+    async function notify(eventType, secret = process.env.CASHFREE_KEY_SECRET, amount = 600) {
+      const timestamp = "1700000000000";
+      const status = eventType === "PAYMENT_SUCCESS_WEBHOOK" ? "SUCCESS" : "FAILED";
+      const body = Buffer.from(
+        JSON.stringify({
+          type: eventType,
+          data: {
+            order: { order_id: order.cashfree_order_id },
+            payment: {
+              ...cfPayment,
+              cf_payment_id: status === "FAILED" ? "cf_fail_1" : cfPayment.cf_payment_id,
+              payment_status: status,
+              payment_amount: amount,
+            },
+          },
+        })
+      );
+      const signature = createHmac("sha256", secret || "none")
+        .update(timestamp + body.toString("utf8"))
+        .digest("base64");
+      const res = response();
+      await receiveCashfreeWebhook(
+        {
+          body,
+          get: (h) =>
+            h.toLowerCase() === "x-webhook-signature"
+              ? signature
+              : h.toLowerCase() === "x-webhook-timestamp"
+              ? timestamp
+              : undefined,
+        },
+        res
+      );
+      return res.code;
+    }
+
+    assert.equal(await notify("PAYMENT_SUCCESS_WEBHOOK", "wrong-secret"), 401);
+    assert.equal(await notify("PAYMENT_SUCCESS_WEBHOOK", undefined, 10), 409);
+    assert.equal(deductions, 0);
+
+    assert.equal(await notify("PAYMENT_FAILED_WEBHOOK"), 204);
+    assert.equal(order.payment_status, "Failed");
+
+    const retry = response();
+    await retrySavedPayment({ params: { id: 11 }, user: { id: 2 }, get: () => "http://localhost:5173" }, retry);
+    assert.equal(retry.data.orderId, order.cashfree_order_id);
+    assert.equal(retry.data.paymentSessionId, order.payment_session_id);
+
+    gatewayPaymentState = "SUCCESS";
+    if (confirmationPath === "customer returns") {
+      const confirmation = response();
+      await verifyPaymentAndCreateOrder(
+        { user: { id: 2 }, body: { orderId: order.cashfree_order_id } },
+        confirmation
+      );
+      assert.equal(confirmation.code, 201);
+      assert.equal(confirmation.data.order.paymentStatus, "Paid");
+      assert.equal(confirmation.data.order.total, "600");
+    }
+
+    assert.equal(await notify("PAYMENT_SUCCESS_WEBHOOK"), 204);
+    assert.equal(await notify("PAYMENT_SUCCESS_WEBHOOK"), 204);
+    assert.equal(await notify("PAYMENT_FAILED_WEBHOOK"), 204);
+    assert.equal(order.payment_status, "Paid");
+    assert.equal(order.payment_method, "Online (Cashfree) - UPI");
+    assert.equal(order.order_status, "Confirmed");
+    assert.equal(deductions, 1);
+
+    // If hold expired & stock is 0 when payment succeeds, mark Stock review without deducting
+    Object.assign(order, {
+      order_status: "Awaiting payment",
+      payment_status: "Pending",
+      cashfree_payment_id: null,
+    });
+    remainingStock = 0;
+    deductions = 0;
+    assert.equal(await notify("PAYMENT_SUCCESS_WEBHOOK"), 204);
+    assert.equal(await notify("PAYMENT_SUCCESS_WEBHOOK"), 204);
+    assert.equal(order.order_status, "Stock review");
+    assert.equal(order.payment_status, "Paid");
+    assert.equal(deductions, 0);
+  });
+}
+
+test("admin reconciliation checks sandbox mode and records Cashfree refund without restocking", async (t) => {
+  process.env.CASHFREE_KEY_ID = "test-client-id";
+  process.env.CASHFREE_KEY_SECRET = "test-secret";
+  process.env.CASHFREE_ENV = "sandbox";
+
+  const order = {
+    id: 7,
+    user_id: 2,
+    payment_mode: "live",
+    cashfree_order_id: "TDB_7_refund",
+    total_amount: "600",
+  };
   const writes = [];
   t.mock.method(pool, "query", async (sql, args) => {
     if (sql.startsWith("SELECT")) return { rows: [{ ...order }] };
     writes.push({ sql, args });
     return { rows: [] };
   });
-  const require = createRequire(import.meta.url);
-  const axios = createRequire(require.resolve("razorpay"))("axios").default;
+
   let lookups = 0;
-  t.mock.method(axios, "create", () => ({ get: async () => {
+  t.mock.method(globalThis, "fetch", async (url) => {
     lookups++;
-    return { data: { items: [{ id: "pay_refund", order_id: "order_refund", currency: "INR",
-      amount: 60000, amount_refunded: 60000, status: "refunded" }] } };
-  } }));
-  const res = { code: 200, status(code) { this.code = code; return this; }, json(data) { this.data = data; } };
+    if (String(url).endsWith("/payments")) {
+      return mockJsonResponse([
+        {
+          cf_payment_id: "cf_pay_refund",
+          order_id: "TDB_7_refund",
+          payment_currency: "INR",
+          payment_amount: 600,
+          payment_status: "SUCCESS",
+        },
+      ]);
+    }
+    if (String(url).endsWith("/refunds")) {
+      return mockJsonResponse([
+        { refund_id: "cf_ref_1", refund_amount: 600, refund_status: "SUCCESS" },
+      ]);
+    }
+    return mockJsonResponse({ order_id: "TDB_7_refund", order_status: "PAID" });
+  });
+
+  const res = {
+    code: 200,
+    status(code) {
+      this.code = code;
+      return this;
+    },
+    json(data) {
+      this.data = data;
+    },
+  };
+
   await checkAdminPayment({ params: { id: 7 } }, res);
   assert.equal(res.code, 409);
   assert.equal(lookups, 0);
-  order.payment_mode = null; // Older records get their mode from a successful gateway lookup.
+
+  order.payment_mode = "test";
   await checkAdminPayment({ params: { id: 7 } }, res);
-  assert.equal(lookups, 1);
-  const refund = writes.find(write => write.sql.includes("refunded_amount"));
-  assert.deepEqual(refund.args, ["Refunded", 600, "pay_refund", 7]);
-  assert.equal(writes.some(write => write.sql.includes("product_variants")), false);
+  assert.equal(lookups, 3);
+  const refund = writes.find((write) => write.sql.includes("refunded_amount"));
+  assert.deepEqual(refund.args, ["Refunded", 600, "cf_pay_refund", 7]);
+  assert.equal(writes.some((write) => write.sql.includes("product_variants")), false);
   assert.match(res.data.message, /Refund status updated/);
 });

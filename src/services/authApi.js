@@ -27,7 +27,10 @@ async function handleApiResponse(response, defaultErrorMsg = "Request failed.") 
 
   if (!response.ok) {
     const errorMsg = data?.message || data?.error || defaultErrorMsg;
-    throw new Error(errorMsg);
+    const err = new Error(errorMsg);
+    err.status = response.status;
+    err.data = data;
+    throw err;
   }
 
   return data;
@@ -99,13 +102,13 @@ export async function changePassword(passwordData, token) {
   return handleApiResponse(response, "Failed to change password.");
 }
 
-export async function createRazorpayOrderApi(payload, token = null) {
+export async function createCashfreeOrderApi(payload, token = null) {
   const headers = { "Content-Type": "application/json" };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}/orders/create-razorpay-order`, {
+  const response = await fetch(`${API_BASE_URL}/orders/create-cashfree-order`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -114,9 +117,14 @@ export async function createRazorpayOrderApi(payload, token = null) {
   return handleApiResponse(response, "Failed to initiate online payment.");
 }
 
-export async function retrySavedPayment(id, token) {
+export async function retrySavedPayment(id, token, options = {}) {
   const response = await fetch(`${API_BASE_URL}/orders/${id}/retry-payment`, {
-    method: "POST", headers: { Authorization: `Bearer ${token}` },
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(options),
   });
   return handleApiResponse(response, "Unable to check payment.");
 }
