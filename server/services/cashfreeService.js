@@ -1,63 +1,164 @@
 import crypto from "node:crypto";
 
-const CASHFREE_SANDBOX_BASE_URL = "https://sandbox.cashfree.com/pg";
+const CASHFREE_ENDPOINTS = {
+  sandbox: "https://sandbox.cashfree.com/pg",
+  production: "https://api.cashfree.com/pg",
+};
 const DEFAULT_CASHFREE_API_VERSION = "2023-08-01";
 const REQUEST_TIMEOUT_MS = 10000;
 
-/**
- * Resolve and validate Cashfree Sandbox configuration from backend environment variables.
- * Supports both CASHFREE_KEY_ID/CASHFREE_KEY_SECRET and CASHFREE_CLIENT_ID/CASHFREE_CLIENT_SECRET.
- * Strictly enforces Sandbox mode and refuses any non-sandbox environment.
- */
-export function getCashfreeConfig() {
+function isProductionDeployment() {
+  return (
+    process.env.VERCEL_ENV === "production" ||
+    (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview")
+  );
+}
+
+function resolveCredentialsForEnvironment(environment) {
+  if (environment === "production") {
+    const clientId = (
+      process.env.CASHFREE_PROD_KEY_ID ||
+      process.env.CASHFREE_PROD_CLIENT_ID ||
+      process.env.CASHFREE_KEY_ID ||
+      process.env.CASHFREE_CLIENT_ID ||
+      ""
+    ).trim();
+    const clientSecret = (
+      process.env.CASHFREE_PROD_KEY_SECRET ||
+      process.env.CASHFREE_PROD_CLIENT_SECRET ||
+      process.env.CASHFREE_KEY_SECRET ||
+      process.env.CASHFREE_CLIENT_SECRET ||
+      ""
+    ).trim();
+    const webhookSecret = (
+      process.env.CASHFREE_PROD_WEBHOOK_SECRET ||
+      process.env.CASHFREE_WEBHOOK_SECRET ||
+      clientSecret
+    ).trim();
+
+    if (/^(TEST|SANDBOX)_/i.test(clientId) || /^(TEST|SANDBOX)_/i.test(clientSecret)) {
+      throw new Error(
+        "Sandbox credentials cannot be used when CASHFREE_ENV is set to 'production'."
+      );
+    }
+
+    return { clientId, clientSecret, webhookSecret };
+  }
+
   const clientId = (
+    process.env.CASHFREE_SANDBOX_KEY_ID ||
+    process.env.CASHFREE_SANDBOX_CLIENT_ID ||
     process.env.CASHFREE_KEY_ID ||
     process.env.CASHFREE_CLIENT_ID ||
     ""
   ).trim();
   const clientSecret = (
+    process.env.CASHFREE_SANDBOX_KEY_SECRET ||
+    process.env.CASHFREE_SANDBOX_CLIENT_SECRET ||
     process.env.CASHFREE_KEY_SECRET ||
     process.env.CASHFREE_CLIENT_SECRET ||
     ""
   ).trim();
-  const environment = (
+  const webhookSecret = (
+    process.env.CASHFREE_SANDBOX_WEBHOOK_SECRET ||
+    process.env.CASHFREE_WEBHOOK_SECRET ||
+    clientSecret
+  ).trim();
+
+  if (/^PROD_/i.test(clientId) || /^PROD_/i.test(clientSecret)) {
+    throw new Error(
+      "Production credentials cannot be used when CASHFREE_ENV is set to 'sandbox'."
+    );
+  }
+
+  return { clientId, clientSecret, webhookSecret };
+}
+
+/**
+ * Resolve and validate Cashfree configuration for Sandbox or Production.
+ * Rejects invalid environments and prevents silent fallback to Sandbox in production deployments.
+ */
+export function getCashfreeConfig() {
+  const rawEnv = (
     process.env.CASHFREE_ENV ||
     process.env.CASHFREE_ENVIRONMENT ||
-    "sandbox"
+    ""
   )
     .trim()
     .toLowerCase();
+
+  if (!rawEnv && isProductionDeployment()) {
+    throw new Error(
+      "CASHFREE_ENV must be explicitly set to 'production' in production deployments."
+    );
+  }
+
+  const environment = rawEnv || "sandbox";
+
+  if (!Object.prototype.hasOwnProperty.call(CASHFREE_ENDPOINTS, environment)) {
+    throw new Error(
+      `Invalid CASHFREE_ENV '${environment}'. Allowed values are 'sandbox' or 'production'.`
+    );
+  }
+
+  const { clientId, clientSecret, webhookSecret } =
+    resolveCredentialsForEnvironment(environment);
+
+  if (!clientId || !clientSecret) {
+    throw new Error(
+      `Cashfree ${environment} credentials are missing. Configure CASHFREE_KEY_ID and CASHFREE_KEY_SECRET (or environment-specific variables) in backend .env.`
+    );
+  }
+
   const apiVersion = (
     process.env.CASHFREE_API_VERSION || DEFAULT_CASHFREE_API_VERSION
   ).trim();
 
-  if (environment !== "sandbox") {
-    throw new Error(
-      `Cashfree environment must be 'sandbox' for this integration (received '${environment}'). Production is blocked.`
-    );
-  }
-
-  if (!clientId || !clientSecret) {
-    throw new Error(
-      "Cashfree Sandbox credentials are missing. Configure CASHFREE_KEY_ID and CASHFREE_KEY_SECRET in backend .env."
-    );
-  }
-
   return {
     clientId,
     clientSecret,
-    environment: "sandbox",
+    webhookSecret,
+    environment,
+    paymentMode: environment === "production" ? "live" : "test",
     apiVersion,
-    baseUrl: CASHFREE_SANDBOX_BASE_URL,
+    baseUrl: CASHFREE_ENDPOINTS[environment],
   };
 }
 
-export function isCashfreeSandboxConfigured() {
+export function isCashfreeConfigured() {
   try {
     getCashfreeConfig();
     return true;
   } catch {
     return false;
+  }
+}
+
+export function validateCashfreeUrls({ returnUrl, notifyUrl, environment }) {
+  if (environment !== "production") return;
+
+  const checkHttps = (urlStr, label) => {
+    let parsed;
+    try {
+      parsed = new URL(urlStr);
+    } catch {
+      throw new Error(`Invalid ${label} for Cashfree production.`);
+    }
+    if (parsed.protocol !== "https:") {
+      throw new Error(`${label} must use HTTPS in Cashfree production mode.`);
+    }
+    if (["localhost", "127.0.0.1", "0.0.0.0"].includes(parsed.hostname)) {
+      throw new Error(`${label} cannot point to localhost in Cashfree production mode.`);
+    }
+  };
+
+  if (!returnUrl) {
+    throw new Error("FRONTEND_URL / return_url is required in Cashfree production mode.");
+  }
+  checkHttps(returnUrl, "return_url");
+
+  if (notifyUrl) {
+    checkHttps(notifyUrl, "CASHFREE_NOTIFY_URL");
   }
 }
 
@@ -109,7 +210,7 @@ async function cashfreeRequest(path, { method = "GET", body } = {}) {
 }
 
 /**
- * Create a Cashfree order in Sandbox mode and return order_id + payment_session_id.
+ * Create a Cashfree order in the configured environment and return order_id + payment_session_id.
  */
 export async function createCashfreeOrder({
   orderId,
@@ -120,6 +221,9 @@ export async function createCashfreeOrder({
   notifyUrl,
   orderNote,
 }) {
+  const config = getCashfreeConfig();
+  validateCashfreeUrls({ returnUrl, notifyUrl, environment: config.environment });
+
   const numericAmount = Number(Number(amount).toFixed(2));
   if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
     throw new Error("Invalid Cashfree order amount.");
@@ -146,7 +250,7 @@ export async function createCashfreeOrder({
 }
 
 /**
- * Fetch an order's authoritative state from Cashfree Sandbox.
+ * Fetch an order's authoritative state from Cashfree.
  */
 export async function fetchCashfreeOrder(cashfreeOrderId) {
   if (!cashfreeOrderId) throw new Error("Cashfree order ID is required.");
@@ -156,7 +260,7 @@ export async function fetchCashfreeOrder(cashfreeOrderId) {
 }
 
 /**
- * Fetch all payment attempts for a Cashfree order from Sandbox.
+ * Fetch all payment attempts for a Cashfree order.
  */
 export async function fetchCashfreePayments(cashfreeOrderId) {
   if (!cashfreeOrderId) throw new Error("Cashfree order ID is required.");
@@ -168,7 +272,7 @@ export async function fetchCashfreePayments(cashfreeOrderId) {
 }
 
 /**
- * Fetch refunds for a Cashfree order from Sandbox.
+ * Fetch refunds for a Cashfree order.
  */
 export async function fetchCashfreeRefunds(cashfreeOrderId) {
   if (!cashfreeOrderId) throw new Error("Cashfree order ID is required.");
@@ -181,7 +285,7 @@ export async function fetchCashfreeRefunds(cashfreeOrderId) {
 
 /**
  * Verify Cashfree webhook HMAC-SHA256 signature.
- * Cashfree computes: base64(hmac_sha256(timestamp + rawBody, clientSecret))
+ * Cashfree computes: base64(hmac_sha256(timestamp + rawBody, webhookSecret))
  */
 export function verifyCashfreeWebhookSignature({
   rawBody,
@@ -192,12 +296,12 @@ export function verifyCashfreeWebhookSignature({
     return false;
   }
 
-  const secret = (
-    process.env.CASHFREE_WEBHOOK_SECRET ||
-    process.env.CASHFREE_KEY_SECRET ||
-    process.env.CASHFREE_CLIENT_SECRET ||
-    ""
-  ).trim();
+  let secret = "";
+  try {
+    secret = getCashfreeConfig().webhookSecret;
+  } catch {
+    return false;
+  }
 
   if (!secret) return false;
 

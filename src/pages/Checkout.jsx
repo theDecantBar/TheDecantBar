@@ -339,10 +339,11 @@ export default function Checkout() {
         })
       );
 
-      // 2. Launch Cashfree Hosted Checkout (Sandbox)
+      // 2. Launch Cashfree Hosted Checkout using backend-provided environment
       setPaymentState("redirecting");
       const result = await openCashfreeCheckout({
         paymentSessionId: cfOrderData.paymentSessionId,
+        environment: cfOrderData.environment,
         redirectTarget: "_modal",
       });
 

@@ -5,8 +5,7 @@ import { getCashfreeConfig } from "./cashfreeService.js";
 
 // Durable per-order leases allow overlapping invocations and recover after a crash.
 export async function recoverPayments({ maxOrders = 20, budgetMs = 35000 } = {}) {
-  getCashfreeConfig();
-  const mode = "test";
+  const { paymentMode: mode } = getCashfreeConfig();
   const started = Date.now();
   const summary = { checked: 0, errors: 0 };
   while (summary.checked < maxOrders && Date.now() - started < budgetMs) {

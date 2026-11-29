@@ -2,7 +2,7 @@ export const onlinePaymentsEnabled =
   import.meta.env.VITE_ONLINE_PAYMENTS_ENABLED !== "false";
 
 const CASHFREE_SDK_URL = "https://sdk.cashfree.com/js/v3/cashfree.js";
-const CASHFREE_MODE = "sandbox";
+const ALLOWED_MODES = new Set(["sandbox", "production"]);
 
 export const loadCashfreeScript = () => {
   return new Promise((resolve) => {
@@ -28,14 +28,23 @@ export const loadCashfreeScript = () => {
 };
 
 /**
- * Open Cashfree Hosted Checkout strictly in Sandbox mode.
+ * Open Cashfree Hosted Checkout using the exact environment returned by the backend
+ * ('sandbox' or 'production'). Never guesses the payment environment on the client.
  */
 export async function openCashfreeCheckout({
   paymentSessionId,
+  environment,
   redirectTarget = "_modal",
 }) {
   if (!paymentSessionId) {
     throw new Error("Missing Cashfree payment session ID.");
+  }
+
+  const mode = String(environment || "").trim().toLowerCase();
+  if (!ALLOWED_MODES.has(mode)) {
+    throw new Error(
+      "Missing or invalid Cashfree environment from server. Cannot initialize checkout."
+    );
   }
 
   const loaded = await loadCashfreeScript();
@@ -45,7 +54,7 @@ export async function openCashfreeCheckout({
     );
   }
 
-  const cashfree = window.Cashfree({ mode: CASHFREE_MODE });
+  const cashfree = window.Cashfree({ mode });
   return cashfree.checkout({
     paymentSessionId,
     redirectTarget,

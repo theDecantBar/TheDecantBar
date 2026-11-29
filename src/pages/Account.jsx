@@ -44,6 +44,7 @@ export default function Account() {
       }
       const result = await openCashfreeCheckout({
         paymentSessionId: saved.paymentSessionId,
+        environment: saved.environment,
         redirectTarget: "_modal",
       });
       if (result?.error) {

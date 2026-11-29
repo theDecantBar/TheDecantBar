@@ -245,19 +245,20 @@ export function validateCustomerAndShippingDetails({
   };
 }
 
-// @desc    Create Cashfree Sandbox Order & Payment Session
+// @desc    Create Cashfree Order & Payment Session
 // @route   POST /api/orders/create-cashfree-order
 // @access  Private
 export const createCashfreeOrder = async (req, res) => {
   if (blockDisabledOnlinePayments(res)) return;
 
+  let cfConfig;
   try {
-    getCashfreeConfig();
+    cfConfig = getCashfreeConfig();
   } catch (err) {
-    console.error("Cashfree Sandbox configuration error:", err.message);
+    console.error("Cashfree configuration error:", err.message);
     return res.status(503).json({
       message:
-        "Cashfree Sandbox payment gateway is not configured on the server.",
+        "Cashfree payment gateway is not configured on the server.",
     });
   }
 
@@ -275,7 +276,7 @@ export const createCashfreeOrder = async (req, res) => {
       return res.status(400).json({ message: "Cart is empty." });
     }
 
-    const paymentMode = "test";
+    const paymentMode = cfConfig.paymentMode;
     const fingerprint = crypto
       .createHash("sha256")
       .update(
@@ -408,7 +409,7 @@ export const createCashfreeOrder = async (req, res) => {
       orderId: gateway.order_id || cfOrderId,
       dbOrderId: order.id,
       paymentSessionId: gateway.payment_session_id,
-      environment: "sandbox",
+      environment: cfConfig.environment,
       amount: Math.round(Number(order.total_amount) * 100),
       currency: "INR",
       subtotal: Number(order.subtotal),
@@ -705,6 +706,7 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
         }
       }
 
+      const cfConfig = getCashfreeConfig();
       await client.query(
         `UPDATE orders
          SET order_status = $1,
@@ -713,11 +715,11 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
              payment_hold_until = NULL,
              payment_method = $4,
              payment_gateway = 'cashfree',
-             payment_mode = COALESCE(payment_mode, 'test'),
+             payment_mode = COALESCE(payment_mode, $5),
              paid_at = COALESCE(paid_at, NOW()),
              updated_at = NOW()
          WHERE id = $3`,
-        [order.order_status, cfPaymentId, order.id, order.payment_method]
+        [order.order_status, cfPaymentId, order.id, order.payment_method, cfConfig.paymentMode]
       );
 
       await client.query(
@@ -794,15 +796,16 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
   }
 }
 
-// Reopen or recreate a Cashfree Sandbox session for an Awaiting payment order.
+// Reopen or recreate a Cashfree session for an Awaiting payment order.
 export async function retrySavedPayment(req, res) {
   if (blockDisabledOnlinePayments(res)) return;
 
+  let cfConfig;
   try {
-    getCashfreeConfig();
+    cfConfig = getCashfreeConfig();
   } catch {
     return res.status(503).json({
-      message: "Cashfree Sandbox gateway is not configured.",
+      message: "Cashfree payment gateway is not configured.",
     });
   }
 
@@ -826,7 +829,7 @@ export async function retrySavedPayment(req, res) {
       });
     }
 
-    if (order.payment_mode && order.payment_mode !== "test") {
+    if (order.payment_mode && order.payment_mode !== cfConfig.paymentMode) {
       await client.query("ROLLBACK");
       return res.status(409).json({
         message:
@@ -935,7 +938,7 @@ export async function retrySavedPayment(req, res) {
       orderId: activeCfOrderId,
       orderNumber: order.order_number,
       paymentSessionId: activeSessionId,
-      environment: "sandbox",
+      environment: cfConfig.environment,
       amount: Math.round(Number(order.total_amount) * 100),
       currency: "INR",
     });
@@ -981,17 +984,18 @@ export async function checkAdminPayment(
         .json({ message: "No Cashfree order is recorded." });
     }
 
+    let cfConfig;
     try {
-      getCashfreeConfig();
+      cfConfig = getCashfreeConfig();
     } catch {
       return res
         .status(503)
-        .json({ message: "Cashfree Sandbox is not configured." });
+        .json({ message: "Cashfree is not configured." });
     }
 
-    if (order.payment_mode && order.payment_mode !== "test") {
+    if (order.payment_mode && order.payment_mode !== cfConfig.paymentMode) {
       return res.status(409).json({
-        message: "Use the matching Sandbox environment to check this order.",
+        message: `Use the matching ${cfConfig.environment} environment to check this order.`,
       });
     }
 

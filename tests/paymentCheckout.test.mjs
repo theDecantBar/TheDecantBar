@@ -10,7 +10,7 @@ import {
   verifyPaymentAndCreateOrder,
   checkAdminPayment,
 } from "../server/controllers/orderController.js";
-import { getCashfreeConfig } from "../server/services/cashfreeService.js";
+import { getCashfreeConfig, validateCashfreeUrls } from "../server/services/cashfreeService.js";
 
 function mockJsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -19,18 +19,47 @@ function mockJsonResponse(data, status = 200) {
   });
 }
 
-test("getCashfreeConfig enforces Sandbox-only mode and blocks production", () => {
-  process.env.CASHFREE_KEY_ID = "TEST_CLIENT_ID";
-  process.env.CASHFREE_KEY_SECRET = "TEST_CLIENT_SECRET";
+test("getCashfreeConfig supports sandbox and production, rejects invalid env, and blocks credential mismatch", () => {
+  process.env.CASHFREE_KEY_ID = "CF_CLIENT_ID";
+  process.env.CASHFREE_KEY_SECRET = "CF_CLIENT_SECRET";
   process.env.CASHFREE_ENV = "sandbox";
 
-  const cfg = getCashfreeConfig();
-  assert.equal(cfg.environment, "sandbox");
-  assert.equal(cfg.baseUrl, "https://sandbox.cashfree.com/pg");
+  const sandboxCfg = getCashfreeConfig();
+  assert.equal(sandboxCfg.environment, "sandbox");
+  assert.equal(sandboxCfg.paymentMode, "test");
+  assert.equal(sandboxCfg.baseUrl, "https://sandbox.cashfree.com/pg");
 
   process.env.CASHFREE_ENV = "production";
-  assert.throws(() => getCashfreeConfig(), /sandbox/i);
+  const prodCfg = getCashfreeConfig();
+  assert.equal(prodCfg.environment, "production");
+  assert.equal(prodCfg.paymentMode, "live");
+  assert.equal(prodCfg.baseUrl, "https://api.cashfree.com/pg");
+
+  process.env.CASHFREE_ENV = "staging";
+  assert.throws(() => getCashfreeConfig(), /Invalid CASHFREE_ENV/i);
+
+  process.env.CASHFREE_ENV = "production";
+  process.env.CASHFREE_KEY_ID = "TEST_12345";
+  assert.throws(() => getCashfreeConfig(), /Sandbox credentials cannot be used/i);
+
+  process.env.CASHFREE_KEY_ID = "CF_CLIENT_ID";
   process.env.CASHFREE_ENV = "sandbox";
+
+  assert.throws(
+    () =>
+      validateCashfreeUrls({
+        returnUrl: "http://localhost:5173/checkout?cf_order_id={order_id}",
+        environment: "production",
+      }),
+    /HTTPS/i
+  );
+  assert.doesNotThrow(() =>
+    validateCashfreeUrls({
+      returnUrl: "https://thedecantbar.com/checkout?cf_order_id={order_id}",
+      notifyUrl: "https://api.thedecantbar.com/api/orders/cashfree-webhook",
+      environment: "production",
+    })
+  );
 });
 
 test("checkout saves server-priced basket, creates Cashfree Sandbox session, prevents duplicates, and blocks COD", async (t) => {
