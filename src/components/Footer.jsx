@@ -162,7 +162,7 @@ export default function Footer() {
           <p>© {currentYear} The Decant Bar. All rights reserved.</p>
 
           <p className="text-center tracking-wide text-[#a8a298]">
-            100% Authentic Bottles · Secure Payments via UPI, Cards &amp; Razorpay
+            100% Authentic Bottles · Secure Payments via UPI, Cards &amp; Cashfree
           </p>
 
           <p className="tracking-wide text-[#c6a15b]/90">

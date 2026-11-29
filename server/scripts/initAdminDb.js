@@ -51,6 +51,40 @@ export async function ensureAdminSchema() {
       WHERE cashfree_order_id IS NOT NULL;
     `);
 
+    // Allow multiple reviews from the same user for the same product
+    await pool.query(`
+      DO $$
+      DECLARE
+        r RECORD;
+      BEGIN
+        IF to_regclass('public.product_reviews') IS NOT NULL THEN
+          FOR r IN
+            SELECT conname
+            FROM pg_constraint
+            WHERE conrelid = 'public.product_reviews'::regclass
+              AND contype = 'u'
+          LOOP
+            EXECUTE format('ALTER TABLE public.product_reviews DROP CONSTRAINT IF EXISTS %I', r.conname);
+          END LOOP;
+
+          FOR r IN
+            SELECT indexname
+            FROM pg_indexes
+            WHERE schemaname = 'public'
+              AND tablename = 'product_reviews'
+              AND indexdef ILIKE '%UNIQUE%'
+              AND indexdef ILIKE '%product_id%'
+              AND indexdef ILIKE '%user_id%'
+          LOOP
+            EXECUTE format('DROP INDEX IF EXISTS public.%I', r.indexname);
+          END LOOP;
+
+          CREATE INDEX IF NOT EXISTS idx_product_reviews_product_user
+            ON public.product_reviews (product_id, user_id);
+        END IF;
+      END $$;
+    `);
+
     await pool.query(`ALTER TABLE order_items ADD COLUMN IF NOT EXISTS variant_id INTEGER;
       CREATE INDEX IF NOT EXISTS idx_order_items_holds ON order_items(variant_id) WHERE variant_id IS NOT NULL;
     `);

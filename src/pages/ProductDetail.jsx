@@ -44,11 +44,17 @@ const SPRAY_ESTIMATES = {
  * while preserving key notes, scent character, and season.
  */
 function getShortDescription(rawDesc, profile, product) {
-  if (!rawDesc) {
+  if (!rawDesc || !rawDesc.trim()) {
+    const top = profile?.topNotes?.slice(0, 2).join(" and ");
+    const heart = (profile?.middleNotes || profile?.heartNotes)?.slice(0, 2).join(" and ");
+    const base = profile?.baseNotes?.slice(0, 2).join(" and ");
+    if (top && base) {
+      return `An expressive ${product?.category || "luxury"} fragrance opening with ${top}${heart ? `, evolving through ${heart}` : ""}, and settling into ${base}.`;
+    }
     if (profile?.vibe) {
       return `${product?.name || "This fragrance"} features ${profile.vibe.toLowerCase()}, crafted for ${product?.weather || "all-season"} wear.`;
     }
-    return "";
+    return `A refined ${product?.category || "signature"} ${product?.type || "Eau de Parfum"} decant crafted for memorable ${product?.weather || "all-season"} wear.`;
   }
 
   const trimmed = rawDesc.trim();
@@ -709,8 +715,8 @@ export default function ProductDetail() {
             </div>
 
             {/* Right Column: Fragrance Specifications & Performance Card */}
-            <div className="flex w-full flex-col justify-between rounded-2xl border border-[#c6a15b]/30 bg-[#151512] p-4 shadow-lg sm:p-4.5">
-              <div>
+            <div className="flex min-w-0 w-full flex-col justify-between rounded-2xl border border-[#c6a15b]/30 bg-[#151512] p-4 shadow-lg sm:p-4.5">
+              <div className="min-w-0">
                 {/* Header */}
                 <div className="border-b border-white/10 pb-3">
                   <span className="mb-0.5 block text-[10px] uppercase tracking-wider text-[#8e8a82]">
@@ -724,41 +730,41 @@ export default function ProductDetail() {
                 {/* Spec Tiles Grid */}
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
                   {/* Category */}
-                  <div className="rounded-2xl border border-white/10 bg-[#171715] p-2.5">
-                    <div className="mb-1 flex items-center gap-1.5 text-[#8e8a82]">
+                  <div className="flex h-full min-w-0 max-w-full flex-col justify-between rounded-2xl border border-white/10 bg-[#171715] p-2.5">
+                    <div className="mb-1 flex min-w-0 items-center gap-1.5 text-[#8e8a82]">
                       <Crown size={13} className="shrink-0 text-[#c6a15b]" />
-                      <span className="text-[10px] uppercase tracking-wider sm:text-[11px]">Category</span>
+                      <span className="min-w-0 break-words text-[10px] uppercase tracking-wide sm:text-[11px]">Category</span>
                     </div>
-                    <p className="truncate font-medium text-[#f4efe6]">
+                    <p className="min-w-0 max-w-full whitespace-normal break-words font-medium leading-snug text-[#f4efe6]">
                       {product.category || "Designer"}
                     </p>
                   </div>
 
                   {/* Concentration */}
-                  <div className="rounded-2xl border border-white/10 bg-[#171715] p-2.5">
-                    <div className="mb-1 flex items-center gap-1.5 text-[#8e8a82]">
+                  <div className="flex h-full min-w-0 max-w-full flex-col justify-between rounded-2xl border border-white/10 bg-[#171715] p-2.5">
+                    <div className="mb-1 flex min-w-0 items-center gap-1.5 text-[#8e8a82]">
                       <Flame size={13} className="shrink-0 text-[#c6a15b]" />
-                      <span className="text-[10px] uppercase tracking-wider sm:text-[11px]">Concentration</span>
+                      <span className="min-w-0 break-words text-[10px] uppercase tracking-wide sm:text-[11px]">Concentration</span>
                     </div>
-                    <p className="truncate font-medium text-[#f4efe6]">
+                    <p className="min-w-0 max-w-full whitespace-normal break-words font-medium leading-snug text-[#f4efe6]">
                       {product.type || "Eau de Parfum"}
                     </p>
                   </div>
 
                   {/* Season */}
-                  <div className="rounded-2xl border border-white/10 bg-[#171715] p-2.5">
-                    <div className="mb-1 flex items-center gap-1.5 text-[#8e8a82]">
+                  <div className="flex h-full min-w-0 max-w-full flex-col justify-between rounded-2xl border border-white/10 bg-[#171715] p-2.5">
+                    <div className="mb-1 flex min-w-0 items-center gap-1.5 text-[#8e8a82]">
                       <SeasonIcon size={13} className="shrink-0 text-[#c6a15b]" />
-                      <span className="text-[10px] uppercase tracking-wider sm:text-[11px]">Season</span>
+                      <span className="min-w-0 break-words text-[10px] uppercase tracking-wide sm:text-[11px]">Season</span>
                     </div>
-                    <p className="truncate font-medium text-[#f4efe6]">
+                    <p className="min-w-0 max-w-full whitespace-normal break-words font-medium leading-snug text-[#f4efe6]">
                       {product.weather || "All-Season"}
                     </p>
                   </div>
 
                   {/* Gender */}
-                  <div className="rounded-2xl border border-white/10 bg-[#171715] p-2.5">
-                    <div className="mb-1 flex items-center gap-1.5 text-[#8e8a82]">
+                  <div className="flex h-full min-w-0 max-w-full flex-col justify-between rounded-2xl border border-white/10 bg-[#171715] p-2.5">
+                    <div className="mb-1 flex min-w-0 items-center gap-1.5 text-[#8e8a82]">
                       <svg
                         className="h-3 w-3 shrink-0 text-[#c6a15b] sm:h-3.5 sm:w-3.5"
                         viewBox="0 0 24 24"
@@ -777,31 +783,31 @@ export default function ProductDetail() {
                           opacity="0.6"
                         />
                       </svg>
-                      <span className="text-[10px] uppercase tracking-wider sm:text-[11px]">Gender</span>
+                      <span className="min-w-0 break-words text-[10px] uppercase tracking-wide sm:text-[11px]">Gender</span>
                     </div>
-                    <p className="truncate font-medium text-[#f4efe6]">
+                    <p className="min-w-0 max-w-full whitespace-normal break-words font-medium leading-snug text-[#f4efe6]">
                       {genderLabel}
                     </p>
                   </div>
 
                   {/* Longevity */}
-                  <div className="rounded-2xl border border-white/10 bg-[#171715] p-2.5">
-                    <div className="mb-1 flex items-center gap-1.5 text-[#8e8a82]">
+                  <div className="flex h-full min-w-0 max-w-full flex-col justify-between rounded-2xl border border-white/10 bg-[#171715] p-2.5">
+                    <div className="mb-1 flex min-w-0 items-center gap-1.5 text-[#8e8a82]">
                       <Droplets size={13} className="shrink-0 text-[#c6a15b]" />
-                      <span className="text-[10px] uppercase tracking-wider sm:text-[11px]">Longevity</span>
+                      <span className="min-w-0 break-words text-[10px] uppercase tracking-wide sm:text-[11px]">Longevity</span>
                     </div>
-                    <p className="truncate font-medium text-[#f4efe6]">
+                    <p className="min-w-0 max-w-full whitespace-normal break-words font-medium leading-snug text-[#f4efe6]">
                       {profile.longevity || "8 – 10 Hours"}
                     </p>
                   </div>
 
                   {/* Projection */}
-                  <div className="rounded-2xl border border-white/10 bg-[#171715] p-2.5">
-                    <div className="mb-1 flex items-center gap-1.5 text-[#8e8a82]">
+                  <div className="flex h-full min-w-0 max-w-full flex-col justify-between rounded-2xl border border-white/10 bg-[#171715] p-2.5">
+                    <div className="mb-1 flex min-w-0 items-center gap-1.5 text-[#8e8a82]">
                       <Wind size={13} className="shrink-0 text-[#c6a15b]" />
-                      <span className="text-[10px] uppercase tracking-wider sm:text-[11px]">Projection</span>
+                      <span className="min-w-0 break-words text-[10px] uppercase tracking-wide sm:text-[11px]">Projection</span>
                     </div>
-                    <p className="truncate font-medium text-[#c6a15b]">
+                    <p className="min-w-0 max-w-full whitespace-normal break-words font-medium leading-snug text-[#c6a15b]">
                       {profile.projection || "Moderate"}
                     </p>
                   </div>
@@ -818,11 +824,7 @@ export default function ProductDetail() {
                 )}
               </div>
 
-              {/* Authenticity Guarantee Note */}
-              <div className="mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-[10px] text-[#8e8a82]">
-                <ShieldCheck size={13} className="shrink-0 text-[#c6a15b]" />
-                <span>100% genuine juice, decanted fresh into sterile atomizers.</span>
-              </div>
+              
             </div>
           </div>
 
@@ -848,7 +850,11 @@ export default function ProductDetail() {
       </div>
 
       {/* Product-Specific Customer Reviews */}
-      <ProductReviews productId={id} />
+      <ProductReviews
+        productId={id}
+        productName={product?.name}
+        productImage={product?.image_url}
+      />
 
       {/* Customer Restock Notification Modal */}
       {notifyModalOpen && (
