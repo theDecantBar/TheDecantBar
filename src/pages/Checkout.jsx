@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   ShieldCheck,
@@ -13,8 +13,16 @@ import {
   Lock,
   AlertCircle,
   Loader2,
+  MapPin,
 } from "lucide-react";
 import Container from "../components/ui/Container";
+import AddressAutocompleteField from "../components/checkout/AddressAutocompleteField";
+import {
+  INDIAN_STATES,
+  getCitiesForState,
+  normalizeIndianStateName,
+} from "../data/indianLocations";
+import { lookupIndianPincode } from "../services/pincodeLookup";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useOffers } from "../context/OffersContext";
@@ -59,6 +67,9 @@ export default function Checkout() {
   const [pendingOrderPayloadKey, setPendingOrderPayloadKey] = useState(null);
   const [paymentVerificationPending, setPaymentVerificationPending] = useState(false);
   const [paymentState, setPaymentState] = useState("ready");
+  const [pinLookupStatus, setPinLookupStatus] = useState(null); // null | "loading" | "success" | "error"
+  const [pinLocalities, setPinLocalities] = useState([]);
+  const lastLookedUpPinRef = useRef("");
 
   const fullNameRef = useRef(null);
   const phoneRef = useRef(null);
@@ -126,7 +137,10 @@ export default function Checkout() {
         return "";
       }
       case "state": {
-        if (!val) return "Please enter your state.";
+        if (!val) return "Please select your state.";
+        if (!normalizeIndianStateName(val)) {
+          return "Please select a valid Indian state or union territory.";
+        }
         return "";
       }
       case "pincode": {
@@ -200,6 +214,124 @@ export default function Checkout() {
 
     if (errorMessage) setErrorMessage("");
   };
+
+  const normalizedSelectedState = normalizeIndianStateName(formData.state);
+  const availableCities = useMemo(
+    () => getCitiesForState(normalizedSelectedState),
+    [normalizedSelectedState]
+  );
+
+  const invalidatePendingOrder = useCallback(() => {
+    if (pendingCashfreeOrder) {
+      setPendingCashfreeOrder(null);
+      setPendingOrderPayloadKey(null);
+      setSavedReference("");
+    }
+  }, [pendingCashfreeOrder]);
+
+  const handleStateSelect = (selectedState) => {
+    const prevNormalized = normalizeIndianStateName(formData.state);
+    const nextNormalized = normalizeIndianStateName(selectedState) || selectedState;
+    setFormData((prev) => ({
+      ...prev,
+      state: nextNormalized,
+      city: prevNormalized !== nextNormalized ? "" : prev.city,
+    }));
+    setErrors((prev) => ({
+      ...prev,
+      state: "",
+      ...(prevNormalized !== nextNormalized ? { city: "" } : {}),
+    }));
+    setTouched((prev) => ({ ...prev, state: true }));
+    if (prevNormalized !== nextNormalized) {
+      setPinLocalities([]);
+    }
+    invalidatePendingOrder();
+  };
+
+  const handleStateTextChange = (rawText) => {
+    const prevNormalized = normalizeIndianStateName(formData.state);
+    const nextNormalized = normalizeIndianStateName(rawText);
+    setFormData((prev) => ({
+      ...prev,
+      state: rawText,
+      city: prevNormalized && prevNormalized !== nextNormalized ? "" : prev.city,
+    }));
+    if (touched.state) {
+      setErrors((prev) => ({ ...prev, state: validateField("state", rawText) }));
+    }
+    invalidatePendingOrder();
+  };
+
+  const handleCitySelect = (selectedCity) => {
+    setFormData((prev) => ({ ...prev, city: selectedCity }));
+    setErrors((prev) => ({ ...prev, city: "" }));
+    setTouched((prev) => ({ ...prev, city: true }));
+    invalidatePendingOrder();
+  };
+
+  const handleCityTextChange = (rawText) => {
+    setFormData((prev) => ({ ...prev, city: rawText }));
+    if (touched.city) {
+      setErrors((prev) => ({ ...prev, city: validateField("city", rawText) }));
+    }
+    invalidatePendingOrder();
+  };
+
+  // Automatic debounced Indian PIN code lookup when 6 valid digits are entered
+  useEffect(() => {
+    const cleanPin = String(formData.pincode || "").replace(/\D/g, "");
+    if (cleanPin.length < 6) {
+      setPinLookupStatus(null);
+      setPinLocalities([]);
+      lastLookedUpPinRef.current = "";
+      return;
+    }
+
+    if (!/^[1-9]\d{5}$/.test(cleanPin)) {
+      setPinLookupStatus("error");
+      setPinLocalities([]);
+      return;
+    }
+
+    if (lastLookedUpPinRef.current === cleanPin) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setPinLookupStatus("loading");
+      try {
+        const result = await lookupIndianPincode(cleanPin, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+
+        lastLookedUpPinRef.current = cleanPin;
+        setFormData((prev) => ({
+          ...prev,
+          state: result.state || prev.state,
+          city: result.city || prev.city,
+        }));
+        setErrors((prev) => ({
+          ...prev,
+          ...(result.state ? { state: "" } : {}),
+          ...(result.city ? { city: "" } : {}),
+        }));
+        setPinLocalities(result.localities || []);
+        setPinLookupStatus("success");
+        invalidatePendingOrder();
+      } catch (err) {
+        if (controller.signal.aborted || err.name === "AbortError") return;
+        lastLookedUpPinRef.current = cleanPin;
+        setPinLocalities([]);
+        setPinLookupStatus("error");
+      }
+    }, 280);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [formData.pincode, invalidatePendingOrder]);
 
   const freeShippingThreshold = Number(offers?.freeShippingThreshold ?? 499);
   const discountActive = Boolean(offers?.discountActive);
@@ -859,76 +991,53 @@ export default function Checkout() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label className="block text-xs uppercase tracking-wider text-[#c5c1b9] mb-1.5 font-medium">
-                      City <span className="text-[#c6a15b]">*</span>
-                    </label>
-                    <input
-                      ref={cityRef}
-                      type="text"
-                      name="city"
-                      value={formData.city}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="Enter your city"
-                      className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                        touched.city && errors.city
-                          ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                          : "border-white/15 focus:border-[#c6a15b]"
-                      }`}
-                    />
-                    {touched.city && errors.city && (
-                      <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#d49a6a]">
-                        <AlertCircle size={12} className="shrink-0" />
-                        <span>{errors.city}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs uppercase tracking-wider text-[#c5c1b9] mb-1.5 font-medium">
-                      State <span className="text-[#c6a15b]">*</span>
-                    </label>
-                    <input
-                      ref={stateRef}
-                      type="text"
-                      name="state"
-                      value={formData.state}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="Enter your state"
-                      className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                        touched.state && errors.state
-                          ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                          : "border-white/15 focus:border-[#c6a15b]"
-                      }`}
-                    />
-                    {touched.state && errors.state && (
-                      <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#d49a6a]">
-                        <AlertCircle size={12} className="shrink-0" />
-                        <span>{errors.state}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs uppercase tracking-wider text-[#c5c1b9] mb-1.5 font-medium">
+                    <label
+                      htmlFor="checkout-pincode"
+                      className="block text-xs uppercase tracking-wider text-[#c5c1b9] mb-1.5 font-medium"
+                    >
                       Pincode <span className="text-[#c6a15b]">*</span>
                     </label>
-                    <input
-                      ref={pincodeRef}
-                      type="text"
-                      name="pincode"
-                      maxLength={6}
-                      value={formData.pincode}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                      placeholder="Enter 6-digit PIN code"
-                      className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                        touched.pincode && errors.pincode
-                          ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                          : "border-white/15 focus:border-[#c6a15b]"
-                      }`}
-                    />
+                    <div className="relative">
+                      <input
+                        id="checkout-pincode"
+                        ref={pincodeRef}
+                        type="text"
+                        inputMode="numeric"
+                        name="pincode"
+                        maxLength={6}
+                        value={formData.pincode}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        placeholder="Enter 6-digit PIN code"
+                        className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
+                          touched.pincode && errors.pincode
+                            ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
+                            : "border-white/15 focus:border-[#c6a15b]"
+                        }`}
+                      />
+                      {pinLookupStatus === "loading" && (
+                        <Loader2
+                          size={14}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-[#c6a15b]"
+                        />
+                      )}
+                    </div>
+                    {pinLookupStatus === "loading" && (
+                      <p className="mt-1.5 text-[11px] text-[#c6a15b]">
+                        Looking up PIN code…
+                      </p>
+                    )}
+                    {pinLookupStatus === "success" && (
+                      <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#c6a15b]">
+                        <Check size={12} className="shrink-0" />
+                        <span>Location found</span>
+                      </p>
+                    )}
+                    {pinLookupStatus === "error" && !(touched.pincode && errors.pincode) && (
+                      <p className="mt-1.5 text-[11px] text-[#8e8a82]">
+                        Could not find location — please enter city and state manually.
+                      </p>
+                    )}
                     {touched.pincode && errors.pincode && (
                       <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#d49a6a]">
                         <AlertCircle size={12} className="shrink-0" />
@@ -936,7 +1045,82 @@ export default function Checkout() {
                       </p>
                     )}
                   </div>
+
+                  <AddressAutocompleteField
+                    inputRef={stateRef}
+                    label="State"
+                    name="state"
+                    value={formData.state}
+                    options={INDIAN_STATES}
+                    placeholder="Select or type state"
+                    emptyMessage="No matching state found"
+                    error={errors.state}
+                    touched={touched.state}
+                    onSelect={handleStateSelect}
+                    onChangeText={handleStateTextChange}
+                    onBlur={(e) => {
+                      const norm = normalizeIndianStateName(e.target.value);
+                      if (norm && norm !== e.target.value) {
+                        handleStateSelect(norm);
+                      } else {
+                        handleBlur(e);
+                      }
+                    }}
+                  />
+
+                  <AddressAutocompleteField
+                    inputRef={cityRef}
+                    label="City"
+                    name="city"
+                    value={formData.city}
+                    options={availableCities}
+                    disabled={!normalizedSelectedState}
+                    allowCustom={true}
+                    placeholder={
+                      normalizedSelectedState
+                        ? "Select or type city"
+                        : "Select a state first"
+                    }
+                    emptyMessage="No matching cities found — you can type your city manually"
+                    error={errors.city}
+                    touched={touched.city}
+                    onSelect={handleCitySelect}
+                    onChangeText={handleCityTextChange}
+                    onBlur={handleBlur}
+                  />
                 </div>
+
+                {pinLocalities.length > 1 && (
+                  <div className="rounded-2xl border border-white/10 bg-[#11110f]/70 px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#8e8a82] mr-1">
+                        <MapPin size={11} className="text-[#c6a15b]" />
+                        Post Office / Locality:
+                      </span>
+                      {pinLocalities.slice(0, 6).map((loc) => (
+                        <button
+                          key={loc}
+                          type="button"
+                          onClick={() => {
+                            setFormData((prev) => {
+                              const cur = prev.address.trim();
+                              if (cur.toLowerCase().includes(loc.toLowerCase())) {
+                                return prev;
+                              }
+                              return {
+                                ...prev,
+                                address: cur ? `${cur}, ${loc}` : loc,
+                              };
+                            });
+                          }}
+                          className="rounded-full border border-[#c6a15b]/30 bg-[#c6a15b]/10 px-2.5 py-0.5 text-[10px] text-[#d8c08a] hover:bg-[#c6a15b]/20 transition cursor-pointer"
+                        >
+                          + {loc}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs uppercase tracking-wider text-[#8e8a82] mb-1.5 font-medium">

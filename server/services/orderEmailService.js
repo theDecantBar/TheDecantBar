@@ -60,6 +60,74 @@ export function isValidEmail(email) {
 }
 
 /**
+ * Accurately classify an order's payment type from verified backend order fields.
+ * Never treats "Cashfree" as Cash on Delivery, and never defaults unknown methods to COD.
+ */
+export function classifyOrderPayment(order = {}) {
+  const rawMethod = String(order.payment_method || "").trim();
+  const methodLower = rawMethod.toLowerCase();
+  const rawStatus = String(order.payment_status || "").trim();
+  const statusLower = rawStatus.toLowerCase();
+  const gatewayLower = String(order.payment_gateway || "").trim().toLowerCase();
+
+  const isPaidStatus = ["paid", "refunded", "partially refunded"].includes(statusLower);
+  const hasOnlineGatewayProof =
+    isPaidStatus ||
+    Boolean(order.cashfree_payment_id) ||
+    Boolean(order.cashfree_order_id) ||
+    Boolean(order.razorpay_payment_id) ||
+    Boolean(order.razorpay_order_id) ||
+    gatewayLower === "cashfree" ||
+    methodLower.includes("cashfree") ||
+    methodLower.includes("razorpay") ||
+    methodLower.includes("online");
+
+  const isExplicitCod =
+    !hasOnlineGatewayProof &&
+    (methodLower === "cod" ||
+      /\bcod\b/.test(methodLower) ||
+      /\bcash\s+on\s+delivery\b/.test(methodLower));
+
+  if (isExplicitCod) {
+    return {
+      kind: "cod",
+      isCod: true,
+      isOnlinePaid: false,
+      paymentMethodLabel: "Cash on Delivery",
+      paymentStatusLabel: rawStatus && statusLower !== "pending" ? rawStatus : "Pending / Unpaid",
+      customerStatusLabel: "Due upon Delivery",
+      adminSubjectPrefix: "New COD Order Received",
+      adminHeading: "The Decant Bar · New COD Order Received",
+    };
+  }
+
+  if (isPaidStatus) {
+    return {
+      kind: "paid_online",
+      isCod: false,
+      isOnlinePaid: true,
+      paymentMethodLabel:
+        rawMethod || (gatewayLower === "cashfree" ? "Online (Cashfree)" : "Online Payment"),
+      paymentStatusLabel: rawStatus ? rawStatus.toUpperCase() : "PAID",
+      customerStatusLabel: rawStatus || "Paid",
+      adminSubjectPrefix: "New Paid Order Received",
+      adminHeading: "New Online Payment Order Received",
+    };
+  }
+
+  return {
+    kind: "generic",
+    isCod: false,
+    isOnlinePaid: false,
+    paymentMethodLabel: rawMethod || "Online Payment",
+    paymentStatusLabel: rawStatus || "Pending",
+    customerStatusLabel: rawStatus || "Pending",
+    adminSubjectPrefix: "New Order Received",
+    adminHeading: "New Order Received",
+  };
+}
+
+/**
  * Generates high-end luxury HTML template for customer order confirmation.
  */
 export function generateCustomerOrderEmailHtml({ order, items }) {
@@ -80,15 +148,11 @@ export function generateCustomerOrderEmailHtml({ order, items }) {
     .map(escapeHtml)
     .join("<br />");
 
-  const isCod =
-    (order.payment_method || "").toLowerCase().includes("cod") ||
-    (order.payment_method || "").toLowerCase().includes("cash");
-
-  const paymentMethodLabel = isCod
-    ? "Cash on Delivery (COD)"
-    : order.payment_method || "Online Payment (Cashfree)";
-  const paymentStatusLabel = isCod ? "Due upon Delivery" : (order.payment_status || "Paid");
-  const paymentStatusColor = isCod ? "#e5c07b" : "#4ade80";
+  const paymentInfo = classifyOrderPayment(order);
+  const isCod = paymentInfo.isCod;
+  const paymentMethodLabel = escapeHtml(paymentInfo.paymentMethodLabel);
+  const paymentStatusLabel = escapeHtml(paymentInfo.customerStatusLabel);
+  const paymentStatusColor = isCod ? "#e5c07b" : paymentInfo.isOnlinePaid ? "#4ade80" : "#e5c07b";
 
   const subtotalFormatted = formatPrice(order.subtotal);
   const shippingFeeNum = Number(order.shipping_fee) || 0;
@@ -332,12 +396,9 @@ export function generateCustomerOrderEmailText({ order, items }) {
   const customerName = order.customer_name || "Valued Customer";
   const orderNumber = order.order_number || "";
   const orderDate = formatOrderDate(order.created_at);
-  const isCod =
-    (order.payment_method || "").toLowerCase().includes("cod") ||
-    (order.payment_method || "").toLowerCase().includes("cash");
-  const paymentMethodLabel = isCod
-    ? "Cash on Delivery (COD)"
-    : order.payment_method || "Online Payment (Cashfree)";
+  const paymentInfo = classifyOrderPayment(order);
+  const isCod = paymentInfo.isCod;
+  const paymentMethodLabel = paymentInfo.paymentMethodLabel;
 
   const itemsList = (items || [])
     .map(
@@ -408,9 +469,7 @@ export function generateOwnerOrderAlertHtml({ order, items }) {
     .map(escapeHtml)
     .join(", ");
 
-  const isCod =
-    (order.payment_method || "").toLowerCase().includes("cod") ||
-    (order.payment_method || "").toLowerCase().includes("cash");
+  const paymentInfo = classifyOrderPayment(order);
 
   const itemsRows = (items || [])
     .map((item) => {
@@ -432,7 +491,7 @@ export function generateOwnerOrderAlertHtml({ order, items }) {
 
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; background: #0e0e0c; color: #f4efe6; padding: 24px; border-radius: 8px; border: 1px solid rgba(198,161,91,0.35); max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #c6a15b; margin-top: 0; font-size: 20px;">The Decant Bar · New ${isCod ? "COD" : "Paid"} Order Received</h2>
+      <h2 style="color: #c6a15b; margin-top: 0; font-size: 20px;">${escapeHtml(paymentInfo.adminHeading)}</h2>
       <p style="color: #a39e93; font-size: 13px; margin-bottom: 18px;">A new order has been confirmed on the store:</p>
       
       <div style="background: #171715; border-left: 4px solid #c6a15b; padding: 14px 18px; margin: 16px 0; border-radius: 0 6px 6px 0;">
@@ -442,7 +501,8 @@ export function generateOwnerOrderAlertHtml({ order, items }) {
         <p style="margin: 4px 0;"><strong>Customer Email:</strong> <a href="mailto:${escapeHtml(order.customer_email)}" style="color: #c6a15b;">${escapeHtml(order.customer_email)}</a></p>
         <p style="margin: 4px 0;"><strong>Customer Phone:</strong> <a href="tel:${escapeHtml(order.customer_phone)}" style="color: #c6a15b;">${escapeHtml(order.customer_phone)}</a></p>
         <p style="margin: 4px 0;"><strong>Shipping Address:</strong> ${formattedAddress}</p>
-        <p style="margin: 4px 0;"><strong>Payment Method:</strong> ${escapeHtml(order.payment_method)} (${escapeHtml(order.payment_status || "Confirmed")})</p>
+        <p style="margin: 4px 0;"><strong>Payment Method:</strong> ${escapeHtml(paymentInfo.paymentMethodLabel)}</p>
+        <p style="margin: 4px 0;"><strong>Payment Status:</strong> ${escapeHtml(paymentInfo.paymentStatusLabel)}</p>
         <p style="margin: 4px 0;"><strong>Total Amount:</strong> <span style="color: #d4af37; font-weight: bold; font-size: 16px;">${formatPrice(order.total_amount)}</span></p>
         ${order.order_notes ? `<p style="margin: 4px 0;"><strong>Order Notes:</strong> ${escapeHtml(order.order_notes)}</p>` : ""}
       </div>
@@ -573,14 +633,15 @@ export async function sendOrderConfirmationEmail(orderId, options = {}) {
     // 7. Send owner notification email
     if (ownerEmail) {
       try {
+        const paymentInfo = classifyOrderPayment(order);
         const ownerHtml = generateOwnerOrderAlertHtml({ order, items });
-        const ownerSubject = `🛒 New ${order.payment_method?.includes("COD") ? "COD" : "Paid"} Order: ${order.order_number} - ${formatPrice(order.total_amount)} (${order.customer_name})`;
+        const ownerSubject = `The Decant Bar - ${paymentInfo.adminSubjectPrefix}: ${order.order_number} - ${formatPrice(order.total_amount)} (${order.customer_name})`;
         await sendEmail({
           to: ownerEmail,
           replyTo: order.customer_email,
           subject: ownerSubject,
           html: ownerHtml,
-          text: `New order ${order.order_number} received from ${order.customer_name} for ${formatPrice(order.total_amount)}. Shipping to: ${order.shipping_address}, ${order.city}, ${order.pincode}.`,
+          text: `${paymentInfo.adminSubjectPrefix} (${order.order_number}) from ${order.customer_name} for ${formatPrice(order.total_amount)}. Payment: ${paymentInfo.paymentMethodLabel} (${paymentInfo.paymentStatusLabel}). Shipping to: ${order.shipping_address}, ${order.city}, ${order.state} - ${order.pincode}.`,
         });
         console.log(
           `[OrderEmail] Successfully dispatched owner alert to ${ownerEmail} for ${order.order_number}`
