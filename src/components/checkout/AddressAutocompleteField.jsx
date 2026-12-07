@@ -40,10 +40,6 @@ export default function AddressAutocompleteField({
   }, [options, value]);
 
   useEffect(() => {
-    setHighlightedIndex(0);
-  }, [value, options]);
-
-  useEffect(() => {
     const handleClickOutside = (e) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
         setIsOpen(false);
@@ -111,9 +107,11 @@ export default function AddressAutocompleteField({
           disabled={disabled}
           value={value}
           onFocus={() => {
+            setHighlightedIndex(0);
             if (!disabled) setIsOpen(true);
           }}
           onChange={(e) => {
+            setHighlightedIndex(0);
             onChangeText(e.target.value);
             if (!disabled) setIsOpen(true);
           }}

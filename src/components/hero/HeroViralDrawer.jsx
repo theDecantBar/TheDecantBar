@@ -8,13 +8,11 @@ import {
   ChevronRight, 
   ChevronLeft, 
   X, 
-  ShoppingBag, 
-  Check, 
-  ShieldCheck 
+  ShoppingBag 
 } from "lucide-react";
 import { useCart } from "../../context/CartContext";
 
-export const VIRAL_SPOTLIGHT_FRAGRANCES = [
+const VIRAL_SPOTLIGHT_FRAGRANCES = [
   {
     id: "oud-maracuja",
     name: "Oud Maracujá",

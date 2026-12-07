@@ -7,12 +7,8 @@ dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 import pool from "../config/db.js";
 import {
-  escapeHtml,
-  formatPrice,
-  formatOrderDate,
   generateCustomerOrderEmailHtml,
   generateCustomerOrderEmailText,
-  generateOwnerOrderAlertHtml,
   sendOrderConfirmationEmail,
 } from "../services/orderEmailService.js";
 import { verifyPaymentAndCreateOrder } from "../controllers/orderController.js";

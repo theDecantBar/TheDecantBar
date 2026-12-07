@@ -20,12 +20,14 @@ function Products() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState(searchParam);
+  const [prevSearchParam, setPrevSearchParam] = useState(searchParam);
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Keep the search field synchronized with the URL.
-  useEffect(() => {
+  // Keep the search field synchronized with the URL without an effect.
+  if (prevSearchParam !== searchParam) {
+    setPrevSearchParam(searchParam);
     setSearch(searchParam);
-  }, [searchParam]);
+  }
 
   // Live debounced search synchronization as user types
   useEffect(() => {

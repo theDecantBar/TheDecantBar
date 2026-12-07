@@ -40,9 +40,47 @@ export async function ensureAdminSchema() {
       ADD COLUMN IF NOT EXISTS payment_session_id TEXT,
       ADD COLUMN IF NOT EXISTS payment_gateway VARCHAR(30),
       ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS refund_status VARCHAR(50) DEFAULT 'None',
+      ADD COLUMN IF NOT EXISTS cancellation_reason TEXT,
+      ADD COLUMN IF NOT EXISTS shipped_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS confirmation_email_sent BOOLEAN DEFAULT false,
       ADD COLUMN IF NOT EXISTS confirmation_email_sent_at TIMESTAMP WITH TIME ZONE,
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS order_timeline (
+        id SERIAL PRIMARY KEY,
+        order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        event_type VARCHAR(60) NOT NULL,
+        title VARCHAR(150) NOT NULL,
+        description TEXT,
+        actor_type VARCHAR(30) DEFAULT 'system',
+        actor_id INTEGER,
+        metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_order_timeline_order_created
+        ON order_timeline (order_id, created_at ASC, id ASC);
+
+      CREATE TABLE IF NOT EXISTS order_email_logs (
+        id SERIAL PRIMARY KEY,
+        order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        event_key VARCHAR(120) NOT NULL,
+        notification_type VARCHAR(60) NOT NULL,
+        recipient VARCHAR(255) NOT NULL,
+        subject TEXT NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'pending',
+        provider_message_id VARCHAR(255),
+        error_message TEXT,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (order_id, event_key)
+      );
+      CREATE INDEX IF NOT EXISTS idx_order_email_logs_order
+        ON order_email_logs (order_id, created_at DESC);
     `);
 
     await pool.query(`

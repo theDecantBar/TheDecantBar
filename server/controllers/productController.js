@@ -322,16 +322,33 @@ export const requestStockNotification = async (req, res) => {
   try {
     let { productId, variantId, productName, sizeMl, contactInfo } = req.body;
 
-    if (!contactInfo || !contactInfo.trim()) {
+    if (!contactInfo || !String(contactInfo).trim()) {
       return res.status(400).json({
         message: "Please provide an email or WhatsApp number.",
       });
     }
 
-    if (!productName && productId) {
+    const cleanContactInfo = String(contactInfo).trim();
+    if (cleanContactInfo.length > 120) {
+      return res.status(400).json({
+        message: "Contact information must be 120 characters or fewer.",
+      });
+    }
+
+    const parsedProductId = productId ? Number(productId) : null;
+    if (productId && (!Number.isInteger(parsedProductId) || parsedProductId <= 0)) {
+      return res.status(400).json({ message: "Invalid product ID." });
+    }
+
+    const parsedVariantId = variantId ? Number(variantId) : null;
+    if (variantId && (!Number.isInteger(parsedVariantId) || parsedVariantId <= 0)) {
+      return res.status(400).json({ message: "Invalid variant ID." });
+    }
+
+    if (!productName && parsedProductId) {
       const pRes = await pool.query(
         "SELECT name FROM products WHERE id = $1",
-        [productId]
+        [parsedProductId]
       );
 
       if (pRes.rows.length > 0) {
@@ -339,10 +356,10 @@ export const requestStockNotification = async (req, res) => {
       }
     }
 
-    if (!sizeMl && variantId) {
+    if (!sizeMl && parsedVariantId) {
       const vRes = await pool.query(
         "SELECT size_ml FROM product_variants WHERE id = $1",
-        [variantId]
+        [parsedVariantId]
       );
 
       if (vRes.rows.length > 0) {
@@ -356,11 +373,11 @@ export const requestStockNotification = async (req, res) => {
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
       [
-        productId || null,
-        variantId || null,
-        productName ? productName.trim() : null,
+        parsedProductId,
+        parsedVariantId,
+        productName ? String(productName).trim().slice(0, 120) : null,
         sizeMl ? Number(sizeMl) : null,
-        contactInfo.trim(),
+        cleanContactInfo,
       ]
     );
 

@@ -2449,7 +2449,7 @@ export const KNOWN_PERFUMES = [
   "matches": ["armaf ombre d or", "omb d or"],
   "brand": "Armaf",
   "name": "Armaf Ombre D'Or",
-  "description": "Armaf Ombre D\'Or has no confirmed note or accord source in the current review.",
+  "description": "Armaf Ombre D'Or has no confirmed note or accord source in the current review.",
   "vibe": "Warm, Rich Leather & Floral Smoke",
   "longevity": "9 – 12 Hours",
   "projection": "Strong (Room-Filling)",
@@ -3244,14 +3244,6 @@ export const KNOWN_PERFUMES = [
     "powdery",
     "woody"
   ],
-  "whenToWear": {
-    "winter": 410,
-    "spring": 3200,
-    "summer": 4600,
-    "fall": 1400,
-    "day": 4200,
-    "night": 1900
-  },
   "topNotes": [
     "Cardamom",
     "Nutmeg",

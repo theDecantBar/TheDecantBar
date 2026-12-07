@@ -8,12 +8,23 @@ import {
   MapPin,
   Phone,
   Mail,
+  Clock,
+  RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { checkAdminPayment, fetchAdminOrders, updateAdminOrderStatus, resendAdminOrderConfirmation } from "../../services/adminApi";
+import {
+  checkAdminPayment,
+  fetchAdminOrders,
+  updateAdminOrderStatus,
+  initiateAdminOrderRefund,
+  collectAdminCodPayment,
+  retryAdminOrderEmailLog,
+} from "../../services/adminApi";
 
 const STATUS_OPTIONS = [
   "All",
+  "Pending",
   "Awaiting payment",
   "Stock review",
   "Confirmed",
@@ -64,24 +75,6 @@ export default function AdminOrders() {
   // Form states for status/courier modal or inline updater
   const [updatingId, setUpdatingId] = useState(null);
   const [updateFeedback, setUpdateFeedback] = useState({});
-  const [resendingId, setResendingId] = useState(null);
-  const [resendFeedback, setResendFeedback] = useState({});
-
-  const handleResendEmail = async (orderId) => {
-    try {
-      setResendingId(orderId);
-      const res = await resendAdminOrderConfirmation(token, orderId);
-      setResendFeedback((prev) => ({ ...prev, [orderId]: res.message || "Email resent successfully!" }));
-      loadOrders();
-      setTimeout(() => {
-        setResendFeedback((prev) => ({ ...prev, [orderId]: "" }));
-      }, 5000);
-    } catch (err) {
-      alert("Failed to resend confirmation email: " + err.message);
-    } finally {
-      setResendingId(null);
-    }
-  };
 
   const loadOrders = useCallback(async () => {
     try {
@@ -142,26 +135,87 @@ export default function AdminOrders() {
     }));
   };
 
-  const handleUpdateSubmit = async (orderId, newStatus, courierName, trackingNumber) => {
+  const handleUpdateSubmit = async (
+    orderId,
+    newStatus,
+    courierName,
+    trackingNumber,
+    cancellationReason
+  ) => {
     try {
       setUpdatingId(orderId);
       const res = await updateAdminOrderStatus(token, orderId, {
         orderStatus: newStatus,
         courierName: courierName || null,
         trackingNumber: trackingNumber || null,
+        cancellationReason: cancellationReason || null,
       });
 
-      // Update local state
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, ...res.order } : o))
       );
 
-      setUpdateFeedback({ [orderId]: "Status updated successfully!" });
-      setTimeout(() => setUpdateFeedback({}), 3000);
+      setUpdateFeedback({ [orderId]: res.message || "Status updated successfully!" });
+      setTimeout(() => setUpdateFeedback({}), 3500);
     } catch (err) {
       alert(err.message || "Failed to update order");
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const [refundingId, setRefundingId] = useState(null);
+  const [collectingCodId, setCollectingCodId] = useState(null);
+  const [retryingLogId, setRetryingLogId] = useState(null);
+
+  const handleInitiateRefund = async (order) => {
+    if (
+      !window.confirm(
+        `Initiate a Cashfree refund for order #${order.order_number} (₹${order.total_amount})?`
+      )
+    ) {
+      return;
+    }
+    try {
+      setRefundingId(order.id);
+      const res = await initiateAdminOrderRefund(token, order.id, {
+        reason: order.cancellation_reason || "Admin initiated refund",
+      });
+      setPaymentFeedback((prev) => ({ ...prev, [order.id]: res.message }));
+      await loadOrders();
+    } catch (err) {
+      setPaymentFeedback((prev) => ({ ...prev, [order.id]: err.message }));
+    } finally {
+      setRefundingId(null);
+    }
+  };
+
+  const handleCollectCod = async (order) => {
+    try {
+      setCollectingCodId(order.id);
+      const res = await collectAdminCodPayment(token, order.id);
+      setPaymentFeedback((prev) => ({ ...prev, [order.id]: res.message }));
+      await loadOrders();
+    } catch (err) {
+      setPaymentFeedback((prev) => ({ ...prev, [order.id]: err.message }));
+    } finally {
+      setCollectingCodId(null);
+    }
+  };
+
+  const handleRetryEmailLog = async (orderId, logId) => {
+    try {
+      setRetryingLogId(logId);
+      const res = await retryAdminOrderEmailLog(token, orderId, logId);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId ? { ...o, email_logs: res.email_logs || o.email_logs } : o
+        )
+      );
+    } catch {
+      // Error surfaced via retry button state
+    } finally {
+      setRetryingLogId(null);
     }
   };
 
@@ -365,15 +419,50 @@ export default function AdminOrders() {
                 </dl>
 
                 {order.cashfree_order_id && <div className="px-5 pb-4 text-xs">
-                  <button type="button" onClick={() => checkPayment(order.id)} disabled={checkingPayment !== null}
-                    className="text-[#c6a15b] underline disabled:opacity-50">
-                    {checkingPayment === order.id ? "Checking payment..." : "Check with Cashfree Sandbox"}
-                  </button>
-                  {Number(order.refunded_amount) > 0 && <p className="mt-2">Refunded amount INR {Number(order.refunded_amount).toFixed(2)}</p>}
-                  <p className="mt-2 text-[#8e8a82]">For a refund, use the Cashfree Sandbox dashboard, then check here to update the payment record. Cancelling a shipment does not issue a refund.</p>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <button type="button" onClick={() => checkPayment(order.id)} disabled={checkingPayment !== null}
+                      className="text-[#c6a15b] underline disabled:opacity-50 cursor-pointer">
+                      {checkingPayment === order.id ? "Checking payment..." : "Check with Cashfree"}
+                    </button>
+                    {["Paid", "Partially refunded"].includes(order.payment_status) &&
+                      order.refund_status !== "Refunded" && (
+                        <button
+                          type="button"
+                          onClick={() => handleInitiateRefund(order)}
+                          disabled={refundingId === order.id}
+                          className="text-amber-300 underline disabled:opacity-50 cursor-pointer"
+                        >
+                          {refundingId === order.id ? "Initiating Refund..." : "Initiate Cashfree Refund"}
+                        </button>
+                      )}
+                  </div>
+                  {order.refund_status && order.refund_status !== "None" && (
+                    <p className="mt-2 text-[#c6a15b]">
+                      Refund status: <strong>{order.refund_status}</strong>
+                      {Number(order.refunded_amount) > 0 && ` (₹${Number(order.refunded_amount).toFixed(2)})`}
+                    </p>
+                  )}
+                  {order.paid_at && (
+                    <p className="mt-1 text-[#8e8a82]">
+                      Paid at: {new Date(order.paid_at).toLocaleString("en-IN")}
+                    </p>
+                  )}
                   {order.payment_check_error && <p role="status" className="mt-2 text-amber-300">{order.payment_check_error}</p>}
-                  {paymentFeedback[order.id] && <p role="status" className="mt-2">{paymentFeedback[order.id]}</p>}
+                  {paymentFeedback[order.id] && <p role="status" className="mt-2 text-[#d8c08a]">{paymentFeedback[order.id]}</p>}
                 </div>}
+                {isCod && order.payment_status !== "Paid" && (
+                  <div className="px-5 pb-4 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => handleCollectCod(order)}
+                      disabled={collectingCodId === order.id}
+                      className="text-[#c6a15b] underline disabled:opacity-50 cursor-pointer"
+                    >
+                      {collectingCodId === order.id ? "Recording..." : "Mark COD Payment Collected (Paid)"}
+                    </button>
+                    {paymentFeedback[order.id] && <p role="status" className="mt-2 text-[#d8c08a]">{paymentFeedback[order.id]}</p>}
+                  </div>
+                )}
                 {/* Expanded Details: Items & Fulfillment Action */}
                 {isExpanded && (
                   <div className="p-6 bg-[#141412] border-t border-white/5 space-y-6">
@@ -468,6 +557,95 @@ export default function AdminOrders() {
                       feedback={updateFeedback[order.id]}
                       onSave={handleUpdateSubmit}
                     />}
+
+                    {/* Order Activity Timeline & Email Delivery Logs */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      {/* Order Timeline */}
+                      <div className="rounded-xl border border-white/5 bg-[#171715] p-4 text-xs space-y-3">
+                        <p className="uppercase tracking-wider text-[11px] font-semibold text-[#c6a15b] flex items-center gap-1.5">
+                          <Clock size={14} /> Order Activity Timeline
+                        </p>
+                        {order.tracking_url && (
+                          <a
+                            href={order.tracking_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-[11px] text-[#c6a15b] hover:underline"
+                          >
+                            <ExternalLink size={12} /> Track with {order.courier_name} ({order.tracking_number})
+                          </a>
+                        )}
+                        {Array.isArray(order.timeline) && order.timeline.length > 0 ? (
+                          <ol className="space-y-2.5 border-l border-[#c6a15b]/30 pl-3 ml-1">
+                            {order.timeline.map((ev) => (
+                              <li key={ev.id} className="relative">
+                                <span className="absolute -left-[17px] top-1.5 h-2 w-2 rounded-full bg-[#c6a15b]" />
+                                <p className="font-semibold text-[#f4efe6]">{ev.title}</p>
+                                {ev.description && (
+                                  <p className="text-[11px] text-[#c5c1b9]">{ev.description}</p>
+                                )}
+                                <p className="text-[10px] text-[#8e8a82] mt-0.5">
+                                  {new Date(ev.created_at).toLocaleString("en-IN")} · {ev.actor_type}
+                                </p>
+                              </li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <p className="text-[#8e8a82] text-[11px]">No timeline events recorded yet.</p>
+                        )}
+                      </div>
+
+                      {/* Email Delivery Logs */}
+                      <div className="rounded-xl border border-white/5 bg-[#171715] p-4 text-xs space-y-3">
+                        <p className="uppercase tracking-wider text-[11px] font-semibold text-[#c6a15b] flex items-center gap-1.5">
+                          <Mail size={14} /> Email Notification Logs
+                        </p>
+                        {Array.isArray(order.email_logs) && order.email_logs.length > 0 ? (
+                          <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                            {order.email_logs.map((log) => (
+                              <div
+                                key={log.id}
+                                className="rounded-lg border border-white/10 bg-[#11110f] p-2.5 flex items-start justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-medium text-[#f4efe6] truncate">{log.subject}</p>
+                                  <p className="text-[10px] text-[#8e8a82] truncate">
+                                    To: {log.recipient} · {new Date(log.updated_at).toLocaleString("en-IN")}
+                                  </p>
+                                  {log.error_message && (
+                                    <p className="text-[10px] text-red-300 mt-0.5">{log.error_message}</p>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[9px] uppercase font-semibold ${
+                                      log.status === "sent"
+                                        ? "bg-emerald-400/10 text-emerald-300 border border-emerald-400/20"
+                                        : "bg-red-400/10 text-red-300 border border-red-400/20"
+                                    }`}
+                                  >
+                                    {log.status}
+                                  </span>
+                                  {log.status !== "sent" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRetryEmailLog(order.id, log.id)}
+                                      disabled={retryingLogId === log.id}
+                                      className="inline-flex items-center gap-1 text-[10px] text-[#c6a15b] hover:underline cursor-pointer"
+                                    >
+                                      <RefreshCw size={10} className={retryingLogId === log.id ? "animate-spin" : ""} />
+                                      Retry
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[#8e8a82] text-[11px]">No email logs recorded yet.</p>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -479,15 +657,26 @@ export default function AdminOrders() {
   );
 }
 
-// Sub-component for editing order status, courier, and AWB
+// Sub-component for editing order status, courier, AWB, and cancellation reason
 function OrderFulfillmentForm({ order, isUpdating, feedback, onSave }) {
+  const orderSyncKey = `${order.id}|${order.order_status || "Confirmed"}|${order.courier_name || ""}|${order.tracking_number || ""}|${order.cancellation_reason || ""}`;
+  const [prevOrderSyncKey, setPrevOrderSyncKey] = useState(orderSyncKey);
   const [status, setStatus] = useState(order.order_status || "Confirmed");
   const [courier, setCourier] = useState(order.courier_name || "");
   const [tracking, setTracking] = useState(order.tracking_number || "");
+  const [reason, setReason] = useState(order.cancellation_reason || "");
+
+  if (prevOrderSyncKey !== orderSyncKey) {
+    setPrevOrderSyncKey(orderSyncKey);
+    setStatus(order.order_status || "Confirmed");
+    setCourier(order.courier_name || "");
+    setTracking(order.tracking_number || "");
+    setReason(order.cancellation_reason || "");
+  }
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave(order.id, status, courier, tracking);
+    onSave(order.id, status, courier, tracking, status === "Cancelled" ? reason : null);
   };
 
   return (
@@ -496,9 +685,14 @@ function OrderFulfillmentForm({ order, isUpdating, feedback, onSave }) {
       className="rounded-xl border border-[#c6a15b]/30 bg-[#171715] p-5 text-xs space-y-4"
     >
       <div className="flex items-center justify-between">
-        <p className="uppercase tracking-wider font-semibold text-[#f4efe6] flex items-center gap-2">
-          <Truck size={16} className="text-[#c6a15b]" /> Fulfillment & Tracking Status
-        </p>
+        <div>
+          <p className="uppercase tracking-wider font-semibold text-[#f4efe6] flex items-center gap-2">
+            <Truck size={16} className="text-[#c6a15b]" /> Fulfillment & Tracking Status
+          </p>
+          <p className="text-[10px] text-[#8e8a82] mt-0.5">
+            Manual administrative update; parcels are tracked via the courier&apos;s official tracking portal.
+          </p>
+        </div>
         {feedback && (
           <span className="text-[#d8c08a] font-semibold animate-pulse">
             {feedback}
@@ -517,6 +711,7 @@ function OrderFulfillmentForm({ order, isUpdating, feedback, onSave }) {
             onChange={(e) => setStatus(e.target.value)}
             className="w-full rounded-xl bg-[#11110f] border border-white/15 px-3 py-2.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none"
           >
+            <option value="Pending">Pending</option>
             <option value="Confirmed">Confirmed</option>
             <option value="In Packaging">In Packaging</option>
             <option value="Shipped">Shipped</option>
@@ -560,6 +755,21 @@ function OrderFulfillmentForm({ order, isUpdating, feedback, onSave }) {
           />
         </div>
       </div>
+
+      {status === "Cancelled" && (
+        <div>
+          <label className="block text-[11px] uppercase tracking-wider text-[#8e8a82] mb-1 font-medium">
+            Cancellation Reason (Shown in Customer Email)
+          </label>
+          <input
+            type="text"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. Customer requested cancellation / Item out of stock"
+            className="w-full rounded-xl bg-[#11110f] border border-white/15 px-3 py-2.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none"
+          />
+        </div>
+      )}
 
       <div className="flex justify-end pt-2">
         <button

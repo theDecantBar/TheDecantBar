@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
-  Plus, Search, Edit2, Trash2, ExternalLink, Sparkles, X, Upload, Loader2,
+  Plus, Search, Edit2, Trash2, ExternalLink, X, Upload, Loader2,
   ChevronDown, ChevronUp, Check, Droplets, Package,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -28,7 +28,7 @@ const PROJECTION_OPTIONS = ["Soft & Intimate", "Moderate", "Good Sillage", "Stro
 const ACCORD_COLORS = ["#8B4513", "#9c2759", "#b85428", "#d9822b", "#c49e49", "#6e4f32", "#4a4a4e", "#2d6a4f", "#1d3557", "#5c4a7f", "#a8332a", "#3d6b8f", "#7a5c3d", "#4f7942", "#8e6b3a"];
 const WHEN_TO_WEAR_DEFAULTS = { winter: 50, spring: 50, summer: 50, fall: 50, day: 50, night: 50 };
 
-export const POPULAR_BRANDS = [
+const POPULAR_BRANDS = [
   "Acqua di Parma",
   "Afnan",
   "Al Haramain",
@@ -92,7 +92,7 @@ export const POPULAR_BRANDS = [
   "Zimaya",
 ];
 
-export const ACCORD_CATEGORIES = [
+const ACCORD_CATEGORIES = [
   { id: "all", label: "All Accords" },
   { id: "popular", label: "★ Popular" },
   { id: "woody", label: "🪵 Woody & Smoky" },
@@ -102,7 +102,7 @@ export const ACCORD_CATEGORIES = [
   { id: "floral", label: "🌸 Floral & Musky" },
 ];
 
-export const PRESET_ACCORDS = [
+const PRESET_ACCORDS = [
   // Woody & Smoky
   { name: "Woody", color: "#8B5A2B", pct: 85, category: "woody", popular: true },
   { name: "Smoky", color: "#5D6D7E", pct: 60, category: "woody", popular: false },
@@ -609,12 +609,14 @@ function TagInput({ label, tags = [], onChange, placeholder, onSelectNoteForImag
 function BrandAutocompleteInput({ value, onChange, existingBrands = [] }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState(value || "");
+  const [prevValue, setPrevValue] = useState(value);
   const wrapperRef = useRef(null);
   const inputRef = useRef(null);
 
-  useEffect(() => {
+  if (prevValue !== value) {
+    setPrevValue(value);
     setQuery(value || "");
-  }, [value]);
+  }
 
   const allBrands = useMemo(() => {
     const set = new Set([...POPULAR_BRANDS, ...existingBrands.filter(Boolean)]);
@@ -979,7 +981,13 @@ function WhenToWearSliders({ values, onChange }) {
 // ─── Fragrance Note Image Finder & Auto-Search Modal ─────────────────────────────
 function NoteImageFinder({ noteName, token, onClose, onImageSaved }) {
   const [searchQuery, setSearchQuery] = useState(noteName || "");
+  const [prevNoteName, setPrevNoteName] = useState(noteName);
   const [isSearching, setIsSearching] = useState(false);
+
+  if (prevNoteName !== noteName) {
+    setPrevNoteName(noteName);
+    setSearchQuery(noteName || "");
+  }
   const [candidates, setCandidates] = useState([]);
   const [provider, setProvider] = useState("");
   const [searchError, setSearchError] = useState("");
@@ -1016,10 +1024,11 @@ function NoteImageFinder({ noteName, token, onClose, onImageSaved }) {
   }, [noteName, token]);
 
   useEffect(() => {
-    setSearchQuery(noteName || "");
-    if (noteName) {
+    if (!noteName) return;
+    const timer = setTimeout(() => {
       executeSearch(noteName);
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [noteName, executeSearch]);
 
   const handleSelectCandidate = async (cand) => {
@@ -1640,7 +1649,9 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
       try {
         const parsed = JSON.parse(product.accords);
         if (Array.isArray(parsed) && parsed.length > 0) raw = parsed;
-      } catch { }
+      } catch {
+        // Ignore invalid JSON
+      }
     } else if (fallback?.accords?.length > 0) {
       raw = fallback.accords;
     }
@@ -1660,7 +1671,9 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
         if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
           return { ...WHEN_TO_WEAR_DEFAULTS, ...parsed };
         }
-      } catch { }
+      } catch {
+        // Ignore invalid JSON
+      }
     }
     if (fallback?.whenToWear) {
       const maxVal = Math.max(...Object.values(fallback.whenToWear).filter((v) => typeof v === "number"), 1);

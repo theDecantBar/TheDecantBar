@@ -38,6 +38,7 @@ export async function recoverPayments({ maxOrders = 20, budgetMs = 35000 } = {})
     }
     // Stock review is an explicit staff action, not a failure to record the money.
     const failed = code >= 400;
+    const gatewayLabel = mode === "production" ? "Cashfree" : "Cashfree Sandbox";
     await pool.query(
       `UPDATE orders SET payment_checked_at = NOW(),
          payment_check_after = NOW() + CASE
@@ -45,7 +46,7 @@ export async function recoverPayments({ maxOrders = 20, budgetMs = 35000 } = {})
            WHEN order_status = 'Awaiting payment' THEN interval '5 minutes'
            ELSE interval '1 day' END,
          payment_check_error = $3 WHERE id = $1`,
-      [id, failed, failed ? `Payment check returned HTTP ${code}; check with Cashfree Sandbox or contact support.` : null]
+      [id, failed, failed ? `Payment check returned HTTP ${code}; check with ${gatewayLabel} or contact support.` : null]
     );
     summary.checked++;
     if (failed) summary.errors++;

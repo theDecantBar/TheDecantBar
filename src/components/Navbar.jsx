@@ -3,7 +3,7 @@ import SearchModal from "./common/SearchModal";
 import LiveSearch from "./common/LiveSearch";
 import MusicToggle from "./common/MusicToggle";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -14,7 +14,6 @@ import {
   X,
   LogIn,
   ShieldCheck,
-  ArrowUpRight,
 } from "lucide-react";
 import {
   motion,
@@ -70,16 +69,16 @@ export default function Navbar() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const closeMobileMenu = useCallback(() => {
+  const closeMobileMenu = () => {
     setMobileMenuOpen(false);
-  }, []);
+  };
 
   // Navigate to Shop directly without delay
-  const handleShopClick = useCallback((event) => {
+  const handleShopClick = (event) => {
     event?.preventDefault();
     setMobileMenuOpen(false);
     navigate("/products");
-  }, [navigate]);
+  };
 
   // Prevent background scrolling while the mobile drawer is open
   useEffect(() => {

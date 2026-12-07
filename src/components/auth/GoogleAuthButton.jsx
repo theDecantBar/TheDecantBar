@@ -42,7 +42,6 @@ export default function GoogleAuthButton({
   const navigate = useNavigate();
   const { loginWithToken, loginWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [scriptLoaded, setScriptLoaded] = useState(false);
   const tokenClientRef = useRef(null);
 
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -50,7 +49,6 @@ export default function GoogleAuthButton({
   // Load Google Identity Services SDK script if not already present
   useEffect(() => {
     if (window.google?.accounts?.oauth2) {
-      setScriptLoaded(true);
       return;
     }
 
@@ -59,7 +57,6 @@ export default function GoogleAuthButton({
     );
 
     if (existingScript) {
-      existingScript.addEventListener("load", () => setScriptLoaded(true));
       return;
     }
 
@@ -67,7 +64,6 @@ export default function GoogleAuthButton({
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
     script.defer = true;
-    script.onload = () => setScriptLoaded(true);
     script.onerror = () => {
       console.warn("Could not load Google Identity Services SDK.");
     };

@@ -12,6 +12,8 @@ import {
   AlertCircle,
   ArrowRight,
   ShieldCheck,
+  Truck,
+  ExternalLink,
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { useAuth } from "../context/AuthContext";
@@ -406,7 +408,7 @@ export default function Account() {
                                 {order.order_status || "Confirmed"}
                               </span>
                             </div>
-                            <div className="mt-1 flex items-center gap-3 text-[11px] text-[#8e8a82]">
+                            <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] text-[#8e8a82]">
                               <span className="flex items-center gap-1">
                                 <Clock size={12} />
                                 {new Date(order.created_at).toLocaleDateString("en-IN", {
@@ -417,6 +419,18 @@ export default function Account() {
                               </span>
                               <span>·</span>
                               <span className="uppercase">{order.payment_method === "cod" ? "Cash on Delivery" : (order.payment_method || "Online (Cashfree)")}</span>
+                              <span>·</span>
+                              <span className={order.payment_status === "Paid" ? "text-emerald-300 font-medium" : "text-[#c6a15b] font-medium"}>
+                                {order.payment_status || "Pending"}
+                              </span>
+                              {order.refund_status && order.refund_status !== "None" && (
+                                <>
+                                  <span>·</span>
+                                  <span className="text-amber-300 font-medium">
+                                    Refund: {order.refund_status}
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -481,6 +495,61 @@ export default function Account() {
                             Delivering to: <strong className="text-[#f4efe6]">{order.customer_name}</strong> · {order.shipping_address}, {order.city}, {order.state} - {order.pincode}
                           </span>
                         </div>
+
+                        {/* Shipment Tracking & Cancellation Info */}
+                        {(order.courier_name || order.tracking_number || order.cancellation_reason) && (
+                          <div className="mt-3 rounded-xl border border-white/10 bg-[#171715] p-3 text-[11px] space-y-1.5">
+                            {(order.courier_name || order.tracking_number) && (
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="flex items-center gap-1.5 text-[#c5c1b9]">
+                                  <Truck size={13} className="text-[#c6a15b]" />
+                                  Courier: <strong className="text-[#f4efe6]">{order.courier_name || "Assigned"}</strong>
+                                  {order.tracking_number && (
+                                    <> · AWB: <span className="font-mono text-[#c6a15b]">{order.tracking_number}</span></>
+                                  )}
+                                </span>
+                                {order.tracking_url && (
+                                  <a
+                                    href={order.tracking_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[#c6a15b] hover:underline font-medium"
+                                  >
+                                    Track Order <ExternalLink size={11} />
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                            {order.cancellation_reason && (
+                              <p className="text-amber-300/90">
+                                Cancellation reason: {order.cancellation_reason}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Order Activity Timeline */}
+                        {Array.isArray(order.timeline) && order.timeline.length > 0 && (
+                          <div className="mt-3 border-t border-white/10 pt-3">
+                            <p className="text-[10px] uppercase tracking-wider text-[#c6a15b] font-semibold mb-2">
+                              Order Timeline
+                            </p>
+                            <ol className="space-y-1.5 border-l border-[#c6a15b]/30 pl-3 ml-1">
+                              {order.timeline.map((ev) => (
+                                <li key={ev.id} className="relative text-[11px]">
+                                  <span className="absolute -left-[16.5px] top-1.5 h-1.5 w-1.5 rounded-full bg-[#c6a15b]" />
+                                  <span className="font-medium text-[#f4efe6]">{ev.title}</span>
+                                  {ev.description && (
+                                    <span className="text-[#8e8a82]"> — {ev.description}</span>
+                                  )}
+                                  <span className="block text-[10px] text-[#77736c]">
+                                    {new Date(ev.created_at).toLocaleString("en-IN")}
+                                  </span>
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

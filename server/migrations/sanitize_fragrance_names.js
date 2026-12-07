@@ -137,7 +137,9 @@ export async function runSanitization() {
     client.release();
     try {
       await pool.end();
-    } catch {}
+    } catch {
+      // Ignore pool shutdown error during exit cleanup
+    }
   }
 }
 

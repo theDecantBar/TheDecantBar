@@ -70,13 +70,52 @@ const mergeCarts = (userCart = [], guestCart = []) => {
   return merged;
 };
 
+const syncCartItemsWithCatalog = (prevItems, catalogProducts) => {
+  let changed = false;
+  let adjustedCount = 0;
+
+  const nextItems = prevItems.map((item) => {
+    const product = catalogProducts.find((p) => p.id === item.productId);
+    if (!product) return item;
+
+    const variant = product.variants?.find((v) => v.id === item.variantId);
+    if (!variant) return item;
+
+    const liveStock = Number(variant.stock ?? 0);
+    const livePrice = Number(variant.price);
+    const isSoldOut = liveStock <= 0;
+
+    let newQty = item.quantity;
+    if (isSoldOut) {
+      newQty = 0;
+    } else if (newQty > liveStock) {
+      newQty = liveStock;
+      adjustedCount++;
+    }
+
+    if (
+      item.maxStock !== liveStock ||
+      item.isSoldOut !== isSoldOut ||
+      item.quantity !== newQty ||
+      item.price !== livePrice
+    ) {
+      changed = true;
+      return {
+        ...item,
+        price: livePrice,
+        maxStock: liveStock,
+        isSoldOut,
+        quantity: newQty,
+      };
+    }
+    return item;
+  });
+
+  return { changed, adjustedCount, nextItems };
+};
+
 export function CartProvider({ children }) {
-  let authContext = null;
-  try {
-    authContext = useAuth();
-  } catch {
-    authContext = null;
-  }
+  const authContext = useAuth();
   const user = authContext?.user ?? null;
 
   const [cartItems, setCartItems] = useState(() => {
@@ -86,6 +125,11 @@ export function CartProvider({ children }) {
 
   const previousUserRef = useRef(user?.id ?? null);
   const isInitialMount = useRef(true);
+  const cartItemsRef = useRef(cartItems);
+
+  useEffect(() => {
+    cartItemsRef.current = cartItems;
+  }, [cartItems]);
 
   const [toasts, setToasts] = useState([]);
 
@@ -129,12 +173,14 @@ export function CartProvider({ children }) {
         localStorage.setItem(getCartStorageKey(user), JSON.stringify(merged));
         localStorage.removeItem(GUEST_CART_KEY);
         localStorage.removeItem(LEGACY_CART_KEY);
-      } catch {}
+      } catch {
+        // Ignore storage errors
+      }
 
-      setCartItems(merged);
+      Promise.resolve().then(() => setCartItems(merged));
     } else {
       // User logged out: active cart clears to empty guest cart so Account B never sees Account A's items
-      setCartItems([]);
+      Promise.resolve().then(() => setCartItems([]));
     }
 
     previousUserRef.current = currentUserId;
@@ -257,59 +303,25 @@ export function CartProvider({ children }) {
   /**
    * Validate and sync cart items against live catalog products
    */
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const validateCartInventory = useCallback((catalogProducts) => {
     if (!Array.isArray(catalogProducts) || catalogProducts.length === 0) return;
 
-    setCartItems((prevItems) => {
-      let changed = false;
-      let adjustedCount = 0;
+    const { changed, adjustedCount, nextItems } = syncCartItemsWithCatalog(
+      cartItemsRef.current,
+      catalogProducts
+    );
 
-      const updated = prevItems.map((item) => {
-        const product = catalogProducts.find((p) => p.id === item.productId);
-        if (!product) return item;
+    if (changed) {
+      setCartItems(nextItems);
+    }
 
-        const variant = product.variants?.find((v) => v.id === item.variantId);
-        if (!variant) return item;
-
-        const liveStock = Number(variant.stock ?? 0);
-        const livePrice = Number(variant.price);
-        const isSoldOut = liveStock <= 0;
-
-        let newQty = item.quantity;
-        if (isSoldOut) {
-          newQty = 0;
-        } else if (newQty > liveStock) {
-          newQty = liveStock;
-          adjustedCount++;
-        }
-
-        if (
-          item.maxStock !== liveStock ||
-          item.isSoldOut !== isSoldOut ||
-          item.quantity !== newQty ||
-          item.price !== livePrice
-        ) {
-          changed = true;
-          return {
-            ...item,
-            price: livePrice,
-            maxStock: liveStock,
-            isSoldOut,
-            quantity: newQty,
-          };
-        }
-        return item;
-      });
-
-      if (adjustedCount > 0) {
-        showToast(
-          "Some item quantities in your bag were adjusted to match current available stock.",
-          "warning"
-        );
-      }
-
-      return changed ? updated : prevItems;
-    });
+    if (adjustedCount > 0) {
+      showToast(
+        "Some item quantities in your bag were adjusted to match current available stock.",
+        "warning"
+      );
+    }
   }, [showToast]);
 
   /**
@@ -322,13 +334,15 @@ export function CartProvider({ children }) {
   /**
    * Clear the entire cart
    */
-  const clearCart = () => {
+  const clearCart = useCallback(() => {
     setCartItems([]);
     const key = getCartStorageKey(user);
     try {
       localStorage.removeItem(key);
-    } catch {}
-  };
+    } catch {
+      // Ignore storage errors
+    }
+  }, [user]);
 
   // Total quantity of all items in cart (excluding any marked sold out)
   const cartCount = cartItems.reduce(

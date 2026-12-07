@@ -282,16 +282,20 @@ export default function Checkout() {
   useEffect(() => {
     const cleanPin = String(formData.pincode || "").replace(/\D/g, "");
     if (cleanPin.length < 6) {
-      setPinLookupStatus(null);
-      setPinLocalities([]);
       lastLookedUpPinRef.current = "";
-      return;
+      const resetTimer = setTimeout(() => {
+        setPinLookupStatus(null);
+        setPinLocalities([]);
+      }, 0);
+      return () => clearTimeout(resetTimer);
     }
 
     if (!/^[1-9]\d{5}$/.test(cleanPin)) {
-      setPinLookupStatus("error");
-      setPinLocalities([]);
-      return;
+      const errTimer = setTimeout(() => {
+        setPinLookupStatus("error");
+        setPinLocalities([]);
+      }, 0);
+      return () => clearTimeout(errTimer);
     }
 
     if (lastLookedUpPinRef.current === cleanPin) return;
@@ -344,6 +348,111 @@ export default function Checkout() {
   const isFreeShipping = cartSubtotal >= freeShippingThreshold;
   const amountForFreeShipping = Math.max(0, freeShippingThreshold - cartSubtotal);
   const amountForDiscount = Math.max(0, discountThreshold - cartSubtotal);
+
+  const buildAndShowCompletedOrder = useCallback(
+    (verifiedOrder, fallbackCustomer = null) => {
+      const cust = fallbackCustomer || {
+        fullName: verifiedOrder.customerName || "",
+        email: verifiedOrder.customerEmail || "",
+        phone: verifiedOrder.customerPhone || "",
+        address: verifiedOrder.shippingAddress || "",
+        city: verifiedOrder.city || "",
+        state: verifiedOrder.state || "",
+        pincode: verifiedOrder.pincode || "",
+      };
+
+      const orderSummary = {
+        orderNumber: verifiedOrder.orderNumber || "CONFIRMED",
+        items: verifiedOrder.items || [...cartItems],
+        total: verifiedOrder.total ? Number(verifiedOrder.total) : finalTotal,
+        subtotal: verifiedOrder.subtotal ? Number(verifiedOrder.subtotal) : cartSubtotal,
+        discountAmount:
+          verifiedOrder.discountAmount !== undefined
+            ? Number(verifiedOrder.discountAmount)
+            : discountAmount,
+        shippingFee:
+          verifiedOrder.shippingFee !== undefined
+            ? Number(verifiedOrder.shippingFee)
+            : shippingFee,
+        customer: {
+          ...cust,
+          paymentMethod: verifiedOrder.paymentMethod || "Online (Cashfree)",
+          paymentStatus: verifiedOrder.paymentStatus || "Paid",
+        },
+        paymentId: verifiedOrder.cashfreePaymentId || verifiedOrder.cashfreeOrderId || "",
+        date: new Date().toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }),
+      };
+
+      setCompletedOrder(orderSummary);
+      setPendingCashfreeOrder(null);
+      setPendingOrderPayloadKey(null);
+      setSavedReference("");
+      setPaymentVerificationPending(false);
+      setPaymentState("succeeded");
+      sessionStorage.removeItem("tdb_pending_cf_order");
+      clearCart();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [cartItems, cartSubtotal, clearCart, discountAmount, finalTotal, shippingFee]
+  );
+
+  const verifyCashfreeOrderOnBackend = useCallback(
+    async (cfOrderId, fallbackCustomer = null, fallbackOrderNumber = "") => {
+      setIsSubmitting(true);
+      setPaymentState("processing");
+      setErrorMessage("");
+      try {
+        const res = await verifyPaymentAndPlaceOrder({ orderId: cfOrderId }, token);
+        if (res?.order) {
+          buildAndShowCompletedOrder(res.order, fallbackCustomer);
+          return;
+        }
+        if (res?.status === "PENDING") {
+          setPaymentState("pending");
+          setPaymentVerificationPending(true);
+          setErrorMessage(
+            res.message ||
+              `Your payment for ${fallbackOrderNumber || cfOrderId} is still processing. Please check My orders shortly.`
+          );
+          return;
+        }
+      } catch (verificationErr) {
+        console.error("Payment confirmation error:", verificationErr);
+        const statusFlag = verificationErr?.data?.status;
+        if (statusFlag === "CANCELLED") {
+          setPaymentState("cancelled");
+          setErrorMessage(
+            verificationErr.message ||
+              `Payment was cancelled. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
+          );
+        } else if (statusFlag === "FAILED" || statusFlag === "EXPIRED") {
+          setPaymentState("failed");
+          if (statusFlag === "EXPIRED") {
+            setPendingCashfreeOrder(null);
+          }
+          setErrorMessage(
+            verificationErr.message ||
+              `Payment failed. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
+          );
+        } else {
+          setPaymentState("verification_error");
+          setPaymentVerificationPending(true);
+          setErrorMessage(
+            `Payment was initiated, but confirmation could not be completed. Please check My orders for ${
+              fallbackOrderNumber || cfOrderId
+            } before attempting another payment.`
+          );
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [buildAndShowCompletedOrder, token]
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -502,118 +611,13 @@ export default function Checkout() {
     }
   };
 
-  const buildAndShowCompletedOrder = useCallback(
-    (verifiedOrder, fallbackCustomer = null) => {
-      const cust = fallbackCustomer || {
-        fullName: verifiedOrder.customerName || "",
-        email: verifiedOrder.customerEmail || "",
-        phone: verifiedOrder.customerPhone || "",
-        address: verifiedOrder.shippingAddress || "",
-        city: verifiedOrder.city || "",
-        state: verifiedOrder.state || "",
-        pincode: verifiedOrder.pincode || "",
-      };
-
-      const orderSummary = {
-        orderNumber: verifiedOrder.orderNumber || "CONFIRMED",
-        items: verifiedOrder.items || [...cartItems],
-        total: verifiedOrder.total ? Number(verifiedOrder.total) : finalTotal,
-        subtotal: verifiedOrder.subtotal ? Number(verifiedOrder.subtotal) : cartSubtotal,
-        discountAmount:
-          verifiedOrder.discountAmount !== undefined
-            ? Number(verifiedOrder.discountAmount)
-            : discountAmount,
-        shippingFee:
-          verifiedOrder.shippingFee !== undefined
-            ? Number(verifiedOrder.shippingFee)
-            : shippingFee,
-        customer: {
-          ...cust,
-          paymentMethod: verifiedOrder.paymentMethod || "Online (Cashfree)",
-          paymentStatus: verifiedOrder.paymentStatus || "Paid",
-        },
-        paymentId: verifiedOrder.cashfreePaymentId || verifiedOrder.cashfreeOrderId || "",
-        date: new Date().toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        }),
-      };
-
-      setCompletedOrder(orderSummary);
-      setPendingCashfreeOrder(null);
-      setPendingOrderPayloadKey(null);
-      setSavedReference("");
-      setPaymentVerificationPending(false);
-      setPaymentState("succeeded");
-      sessionStorage.removeItem("tdb_pending_cf_order");
-      clearCart();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    },
-    [cartItems, cartSubtotal, clearCart, discountAmount, finalTotal, shippingFee]
-  );
-
-  const verifyCashfreeOrderOnBackend = useCallback(
-    async (cfOrderId, fallbackCustomer = null, fallbackOrderNumber = "") => {
-      setIsSubmitting(true);
-      setPaymentState("processing");
-      setErrorMessage("");
-      try {
-        const res = await verifyPaymentAndPlaceOrder({ orderId: cfOrderId }, token);
-        if (res?.order) {
-          buildAndShowCompletedOrder(res.order, fallbackCustomer);
-          return;
-        }
-        if (res?.status === "PENDING") {
-          setPaymentState("pending");
-          setPaymentVerificationPending(true);
-          setErrorMessage(
-            res.message ||
-              `Your payment for ${fallbackOrderNumber || cfOrderId} is still processing. Please check My orders shortly.`
-          );
-          return;
-        }
-      } catch (verificationErr) {
-        console.error("Payment confirmation error:", verificationErr);
-        const statusFlag = verificationErr?.data?.status;
-        if (statusFlag === "CANCELLED") {
-          setPaymentState("cancelled");
-          setErrorMessage(
-            verificationErr.message ||
-              `Payment was cancelled. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
-          );
-        } else if (statusFlag === "FAILED" || statusFlag === "EXPIRED") {
-          setPaymentState("failed");
-          if (statusFlag === "EXPIRED") {
-            setPendingCashfreeOrder(null);
-          }
-          setErrorMessage(
-            verificationErr.message ||
-              `Payment failed. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
-          );
-        } else {
-          setPaymentState("verification_error");
-          setPaymentVerificationPending(true);
-          setErrorMessage(
-            `Payment was initiated, but confirmation could not be completed. Please check My orders for ${
-              fallbackOrderNumber || cfOrderId
-            } before attempting another payment.`
-          );
-        }
-      } finally {
-        setIsSubmitting(false);
-      }
-    },
-    [buildAndShowCompletedOrder, token]
-  );
-
   // Handle return_url redirect from Cashfree Hosted Checkout (?cf_order_id=...)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const cfOrderId = params.get("cf_order_id") || params.get("order_id");
     if (!cfOrderId || !token) return;
 
-    let cached = null;
+    let cached;
     try {
       cached = JSON.parse(sessionStorage.getItem("tdb_pending_cf_order") || "null");
     } catch {
@@ -621,11 +625,14 @@ export default function Checkout() {
     }
 
     window.history.replaceState({}, "", window.location.pathname);
-    verifyCashfreeOrderOnBackend(
-      cfOrderId,
-      cached?.orderId === cfOrderId ? cached.customer : null,
-      cached?.orderId === cfOrderId ? cached.orderNumber : ""
-    );
+    const timer = setTimeout(() => {
+      verifyCashfreeOrderOnBackend(
+        cfOrderId,
+        cached?.orderId === cfOrderId ? cached.customer : null,
+        cached?.orderId === cfOrderId ? cached.orderNumber : ""
+      );
+    }, 0);
+    return () => clearTimeout(timer);
   }, [token, verifyCashfreeOrderOnBackend]);
 
   // 1. Order Completed Screen

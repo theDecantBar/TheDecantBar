@@ -1,6 +1,13 @@
 import pool from "../config/db.js";
 import { invalidateProductCache } from "./productController.js";
-import { sendOrderConfirmationEmail } from "../services/orderEmailService.js";
+import {
+  sendOrderConfirmationEmail,
+  sendOrderLifecycleEmail,
+} from "../services/orderEmailService.js";
+import {
+  recordOrderEvent,
+  getCourierTrackingUrl,
+} from "../services/orderLifecycleService.js";
 import crypto from "node:crypto";
 import { blockDisabledOnlinePayments } from "../config/paymentAvailability.js";
 import { getOffersConfig } from "../services/offersService.js";
@@ -402,6 +409,16 @@ export const createCashfreeOrder = async (req, res) => {
       [gateway.order_id || cfOrderId, gateway.payment_session_id, order.id]
     );
 
+    await recordOrderEvent({
+      orderId: order.id,
+      eventType: "order_placed",
+      title: "Order Placed",
+      description: `Order ${order.order_number} initiated for ₹${order.total_amount}.`,
+      actorType: "customer",
+      actorId: req.user.id,
+      client,
+    });
+
     await client.query("COMMIT");
 
     return res.json({
@@ -735,6 +752,27 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
           order.user_id,
         ]
       );
+
+      await recordOrderEvent({
+        orderId: order.id,
+        eventType: "payment_received",
+        title: "Payment Verified",
+        description: `Verified via ${order.payment_method} (Ref: ${cfPaymentId}).`,
+        actorType: "gateway",
+        client,
+      });
+
+      await recordOrderEvent({
+        orderId: order.id,
+        eventType: order.order_status === "Confirmed" ? "order_confirmed" : "stock_review",
+        title: order.order_status === "Confirmed" ? "Order Confirmed" : "Stock Review Required",
+        description:
+          order.order_status === "Confirmed"
+            ? "Payment verified and stock allocated."
+            : "Payment received, awaiting manual stock review.",
+        actorType: "system",
+        client,
+      });
     }
 
     await client.query("COMMIT");
@@ -748,6 +786,7 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
 
     invalidateProductCache();
     await sendOrderConfirmationEmail(order.id, { client });
+    await sendOrderLifecycleEmail(order.id, "payment_received", { client });
 
     if (userId === null) return res.sendStatus(204);
     return res.status(201).json({
@@ -1044,9 +1083,12 @@ export async function checkAdminPayment(
 
     if (totalRefunded > 0) {
       const orderTotal = Number(order.total_amount);
+      const isFullRefund = Math.abs(totalRefunded - orderTotal) < 0.01;
+      const refundStatusValue = isFullRefund ? "Refunded" : "Partially refunded";
       await pool.query(
         `UPDATE orders
          SET payment_status = $1,
+             refund_status = $1,
              refunded_amount = $2,
              cashfree_payment_id = $3,
              payment_hold_until = NULL,
@@ -1054,17 +1096,22 @@ export async function checkAdminPayment(
              updated_at = NOW()
          WHERE id = $4 AND COALESCE(refunded_amount, 0) <= $2`,
         [
-          Math.abs(totalRefunded - orderTotal) < 0.01
-            ? "Refunded"
-            : "Partially refunded",
+          refundStatusValue,
           totalRefunded,
           String(successPayment.cf_payment_id),
           order.id,
         ]
       );
+      await recordOrderEvent({
+        orderId: order.id,
+        eventType: "refund_update",
+        title: refundStatusValue,
+        description: `Gateway confirmed refund of ₹${totalRefunded.toFixed(2)}.`,
+        actorType: "gateway",
+      });
       return res.json({
         message:
-          "Refund status updated from Cashfree Sandbox. Review fulfillment and returned stock separately.",
+          "Refund status updated from Cashfree. Review fulfillment and returned stock separately.",
       });
     }
 
@@ -1126,7 +1173,24 @@ export const getMyOrders = async (req, res) => {
             )
           ) FILTER (WHERE oi.id IS NOT NULL),
           '[]'::json
-        ) AS items
+        ) AS items,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'id', ot.id,
+                'event_type', ot.event_type,
+                'title', ot.title,
+                'description', ot.description,
+                'created_at', ot.created_at
+              )
+              ORDER BY ot.created_at ASC, ot.id ASC
+            )
+            FROM order_timeline ot
+            WHERE ot.order_id = o.id
+          ),
+          '[]'::json
+        ) AS timeline
       FROM orders o
       LEFT JOIN order_items oi ON o.id = oi.order_id
       WHERE o.user_id = $1
@@ -1136,7 +1200,12 @@ export const getMyOrders = async (req, res) => {
       [req.user.id]
     );
 
-    res.json(result.rows);
+    const enriched = result.rows.map((row) => ({
+      ...row,
+      tracking_url: getCourierTrackingUrl(row.courier_name, row.tracking_number),
+    }));
+
+    res.json(enriched);
   } catch (error) {
     console.error("Get my orders error:", error);
     res.status(500).json({ message: "Failed to fetch order history." });
@@ -1147,6 +1216,10 @@ export const getMyOrders = async (req, res) => {
 export const getOrderById = async (req, res) => {
   try {
     const { id } = req.params;
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId) || numericId <= 0 || !/^\d+$/.test(String(id).trim())) {
+      return res.status(404).json({ message: "Order not found." });
+    }
     const result = await pool.query(
       `
       SELECT

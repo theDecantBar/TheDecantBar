@@ -72,8 +72,8 @@ export default function WhenToWear({
           {/* Seasons */}
           {seasons.map((item) => {
             const Icon = item.icon;
-            let barWidth = 20;
-            let isDominant = false;
+            let barWidth;
+            let isDominant;
 
             if (isDirectPercentage) {
               barWidth = Math.max(8, Math.min(100, Math.round(item.count)));

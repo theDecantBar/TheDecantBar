@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, Lock, Mail, Phone, MapPin, Globe } from "lucide-react";
+import { ShieldCheck, Lock, Mail, Phone, MapPin } from "lucide-react";
 import Container from "../../components/ui/Container";
 
 export default function Privacy() {

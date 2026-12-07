@@ -243,3 +243,40 @@ export async function updateAdminOffers(token, payload) {
   }
   return res.json();
 }
+
+export async function initiateAdminOrderRefund(token, orderId, payload = {}) {
+  const res = await fetch(`/api/admin/orders/${orderId}/refund`, {
+    method: "POST",
+    headers: getHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to initiate refund");
+  }
+  return res.json();
+}
+
+export async function collectAdminCodPayment(token, orderId) {
+  const res = await fetch(`/api/admin/orders/${orderId}/collect-cod`, {
+    method: "POST",
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to record COD payment");
+  }
+  return res.json();
+}
+
+export async function retryAdminOrderEmailLog(token, orderId, logId) {
+  const res = await fetch(`/api/admin/orders/${orderId}/retry-email/${logId}`, {
+    method: "POST",
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to retry email");
+  }
+  return res.json();
+}

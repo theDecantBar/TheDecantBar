@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -119,16 +119,10 @@ export default function SearchModal({ isOpen, onClose }) {
     }
   });
 
-  const [discoveryChips, setDiscoveryChips] = useState(() =>
-    generateDynamicDiscoveries([], recentSearches)
+  const discoveryChips = useMemo(
+    () => generateDynamicDiscoveries(products, recentSearches),
+    [products, recentSearches]
   );
-
-  // Update dynamic chips whenever modal opens or catalog products load
-  useEffect(() => {
-    if (isOpen) {
-      setDiscoveryChips(generateDynamicDiscoveries(products, recentSearches));
-    }
-  }, [isOpen, products, recentSearches]);
 
   const saveRecentSearch = useCallback((term) => {
     if (!term || typeof term !== "string") return;
@@ -142,7 +136,9 @@ export default function SearchModal({ isOpen, onClose }) {
       const updated = [clean, ...filtered].slice(0, 5);
       try {
         localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
-      } catch {}
+      } catch {
+        // Ignore storage errors
+      }
       return updated;
     });
   }, []);
@@ -153,7 +149,9 @@ export default function SearchModal({ isOpen, onClose }) {
       const updated = prev.filter((item) => item !== termToRemove);
       try {
         localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
-      } catch {}
+      } catch {
+        // Ignore storage errors
+      }
       return updated;
     });
   }, []);
@@ -162,7 +160,9 @@ export default function SearchModal({ isOpen, onClose }) {
     setRecentSearches([]);
     try {
       localStorage.removeItem(RECENT_SEARCHES_KEY);
-    } catch {}
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
   // Fetch catalog products once when modal first opens
@@ -194,17 +194,17 @@ export default function SearchModal({ isOpen, onClose }) {
     };
   }, [isOpen, products.length]);
 
-  // Auto-focus input when modal opens
+  // Auto-focus input when modal opens, reset query when it closes
   useEffect(() => {
-    if (isOpen) {
-      setActiveIndex(-1);
-      const timer = setTimeout(() => {
+    const timer = setTimeout(() => {
+      if (isOpen) {
+        setActiveIndex(-1);
         inputRef.current?.focus();
-      }, 50);
-      return () => clearTimeout(timer);
-    } else {
-      setQuery("");
-    }
+      } else {
+        setQuery("");
+      }
+    }, 50);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   // Lock background scroll when modal is open
@@ -221,24 +221,25 @@ export default function SearchModal({ isOpen, onClose }) {
 
   // Filter products based on query (supports multi-word tokens and prefix ranking)
   const trimmed = query.trim().toLowerCase();
-  const searchWords = trimmed.split(/\s+/).filter(Boolean);
-  const filteredProducts = searchWords.length > 0
-    ? products
-        .filter((p) => {
-          const haystack = `${p.brand || ""} ${p.name || ""} ${p.category || ""} ${p.weather || ""}`.toLowerCase();
-          return searchWords.every((word) => haystack.includes(word));
-        })
-        .sort((a, b) => {
-          const aName = String(a.name || "").toLowerCase();
-          const bName = String(b.name || "").toLowerCase();
-          const aStarts = aName.startsWith(trimmed);
-          const bStarts = bName.startsWith(trimmed);
-          if (aStarts && !bStarts) return -1;
-          if (!aStarts && bStarts) return 1;
-          return 0;
-        })
-        .slice(0, 8)
-    : [];
+  const filteredProducts = useMemo(() => {
+    const searchWords = trimmed.split(/\s+/).filter(Boolean);
+    if (searchWords.length === 0) return [];
+    return products
+      .filter((p) => {
+        const haystack = `${p.brand || ""} ${p.name || ""} ${p.category || ""} ${p.weather || ""}`.toLowerCase();
+        return searchWords.every((word) => haystack.includes(word));
+      })
+      .sort((a, b) => {
+        const aName = String(a.name || "").toLowerCase();
+        const bName = String(b.name || "").toLowerCase();
+        const aStarts = aName.startsWith(trimmed);
+        const bStarts = bName.startsWith(trimmed);
+        if (aStarts && !bStarts) return -1;
+        if (!aStarts && bStarts) return 1;
+        return 0;
+      })
+      .slice(0, 8);
+  }, [products, trimmed]);
 
   const handleSelectProduct = useCallback(
     (product) => {

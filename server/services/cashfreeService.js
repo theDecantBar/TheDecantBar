@@ -284,6 +284,36 @@ export async function fetchCashfreeRefunds(cashfreeOrderId) {
 }
 
 /**
+ * Initiate a refund for a Cashfree order in the active environment.
+ */
+export async function createCashfreeRefund({
+  cashfreeOrderId,
+  refundAmount,
+  refundId,
+  refundNote = "Order refund from The Decant Bar",
+}) {
+  if (!cashfreeOrderId) throw new Error("Cashfree order ID is required.");
+  const numericAmount = Number(Number(refundAmount).toFixed(2));
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    throw new Error("Invalid refund amount.");
+  }
+  const safeRefundId =
+    refundId || `ref_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+
+  return cashfreeRequest(
+    `/orders/${encodeURIComponent(cashfreeOrderId)}/refunds`,
+    {
+      method: "POST",
+      body: {
+        refund_amount: numericAmount,
+        refund_id: safeRefundId,
+        refund_note: String(refundNote).slice(0, 250),
+      },
+    }
+  );
+}
+
+/**
  * Verify Cashfree webhook HMAC-SHA256 signature.
  * Cashfree computes: base64(hmac_sha256(timestamp + rawBody, webhookSecret))
  */
@@ -296,7 +326,7 @@ export function verifyCashfreeWebhookSignature({
     return false;
   }
 
-  let secret = "";
+  let secret;
   try {
     secret = getCashfreeConfig().webhookSecret;
   } catch {

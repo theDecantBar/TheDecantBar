@@ -3,6 +3,9 @@ import {
   getAdminStats,
   getAdminOrders,
   updateOrderStatus,
+  initiateAdminRefund,
+  collectCodPayment,
+  retryAdminOrderEmail,
   getAdminProducts,
   createProduct,
   updateProduct,
@@ -32,6 +35,9 @@ router.get("/stats", getAdminStats);
 router.get("/orders", getAdminOrders);
 router.post("/orders/:id/check-payment", checkAdminPayment);
 router.put("/orders/:id/status", updateOrderStatus);
+router.post("/orders/:id/refund", initiateAdminRefund);
+router.post("/orders/:id/collect-cod", collectCodPayment);
+router.post("/orders/:id/retry-email/:logId", retryAdminOrderEmail);
 router.post("/orders/:id/resend-confirmation", resendOrderConfirmation);
 
 // Image Upload

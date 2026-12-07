@@ -28,14 +28,9 @@ export default function LiveSearch() {
     const trimmed = query.trim();
 
     if (!trimmed) {
-      setResults([]);
-      setLoading(false);
-      setIsOpen(false);
-      setActiveIndex(-1);
       return;
     }
 
-    setLoading(true);
     const controller = new AbortController();
 
     const timer = setTimeout(async () => {
@@ -191,7 +186,18 @@ export default function LiveSearch() {
           ref={inputRef}
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            const nextValue = e.target.value;
+            setQuery(nextValue);
+            if (!nextValue.trim()) {
+              setResults([]);
+              setLoading(false);
+              setIsOpen(false);
+              setActiveIndex(-1);
+            } else {
+              setLoading(true);
+            }
+          }}
           onFocus={() => {
             if (query.trim()) {
               setIsOpen(true);

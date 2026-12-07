@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { RotateCcw, AlertTriangle, ShieldCheck, Mail, Phone, Package, CheckCircle2 } from "lucide-react";
+import { RotateCcw, ShieldCheck, Mail, Phone } from "lucide-react";
 import Container from "../../components/ui/Container";
 
 export default function RefundPolicy() {

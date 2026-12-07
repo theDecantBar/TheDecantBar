@@ -88,7 +88,7 @@ export async function uploadPerfumeImage({ buffer, filename, mimeType }) {
     try {
       await ensurePerfumesBucket();
 
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from(BUCKET_NAME)
         .upload(uniqueFileName, buffer, {
           contentType: mimeType || `image/${ext}`,
@@ -228,7 +228,7 @@ export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
       await ensurePerfumesBucket();
       const storagePath = `notes/${uniqueFileName}`;
       const mimeType = ext === "jpg" ? "image/jpeg" : `image/${ext}`;
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from(BUCKET_NAME)
         .upload(storagePath, fileBuffer, {
           contentType: mimeType,

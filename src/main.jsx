@@ -20,18 +20,22 @@ if (window.location.pathname === '/' && !window.location.hash) {
   window.addEventListener('pageshow', resetHomeScroll)
 }
 
+import ErrorBoundary from "./components/common/ErrorBoundary";
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <AuthProvider>
-      <OffersProvider>
-        <CartProvider>
-          <WishlistProvider>
-            <AudioProvider>
-              <App />
-            </AudioProvider>
-          </WishlistProvider>
-        </CartProvider>
-      </OffersProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <OffersProvider>
+          <CartProvider>
+            <WishlistProvider>
+              <AudioProvider>
+                <App />
+              </AudioProvider>
+            </WishlistProvider>
+          </CartProvider>
+        </OffersProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   </StrictMode>,
 )

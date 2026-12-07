@@ -11,9 +11,7 @@ import {
   MapPin,
   Phone,
   Mail,
-  Clock,
   Sparkles,
-  HelpCircle,
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { sendContactEnquiryApi } from "../services/authApi";

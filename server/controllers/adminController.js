@@ -6,6 +6,18 @@ import { getPrimaryAdminEmail } from "../config/adminConfig.js";
 import { invalidateProductCache } from "./productController.js";
 import { uploadPerfumeImage, deletePerfumeImage, uploadNoteImage } from "../services/supabaseStorage.js";
 import { searchNoteImages } from "../services/noteImageSearchService.js";
+import {
+  recordOrderEvent,
+  getOrderTimeline,
+  getOrderEmailLogs,
+  getCourierTrackingUrl,
+} from "../services/orderLifecycleService.js";
+import {
+  sendOrderLifecycleEmail,
+  retryOrderEmailLog,
+  classifyOrderPayment,
+} from "../services/orderEmailService.js";
+import { createCashfreeRefund } from "../services/cashfreeService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -100,7 +112,45 @@ export const getAdminOrders = async (req, res) => {
             )
           ) FILTER (WHERE oi.id IS NOT NULL),
           '[]'::json
-        ) AS items
+        ) AS items,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'id', ot.id,
+                'event_type', ot.event_type,
+                'title', ot.title,
+                'description', ot.description,
+                'actor_type', ot.actor_type,
+                'created_at', ot.created_at
+              )
+              ORDER BY ot.created_at ASC, ot.id ASC
+            )
+            FROM order_timeline ot
+            WHERE ot.order_id = o.id
+          ),
+          '[]'::json
+        ) AS timeline,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'id', el.id,
+                'event_key', el.event_key,
+                'notification_type', el.notification_type,
+                'recipient', el.recipient,
+                'subject', el.subject,
+                'status', el.status,
+                'error_message', el.error_message,
+                'updated_at', el.updated_at
+              )
+              ORDER BY el.created_at DESC, el.id DESC
+            )
+            FROM order_email_logs el
+            WHERE el.order_id = o.id
+          ),
+          '[]'::json
+        ) AS email_logs
       FROM orders o
       LEFT JOIN order_items oi ON o.id = oi.order_id
       WHERE 1=1
@@ -131,7 +181,11 @@ export const getAdminOrders = async (req, res) => {
     query += ` GROUP BY o.id ORDER BY o.created_at DESC`;
 
     const result = await pool.query(query, params);
-    res.json(result.rows);
+    const enriched = result.rows.map((row) => ({
+      ...row,
+      tracking_url: getCourierTrackingUrl(row.courier_name, row.tracking_number),
+    }));
+    res.json(enriched);
   } catch (error) {
     console.error("Admin orders error:", error);
     res.status(500).json({ message: "Failed to retrieve orders." });
@@ -144,9 +198,10 @@ export const getAdminOrders = async (req, res) => {
 export const updateOrderStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { orderStatus, courierName, trackingNumber } = req.body;
+    const { orderStatus, courierName, trackingNumber, cancellationReason } = req.body;
 
     const validStatuses = [
+      "Pending",
       "Confirmed",
       "In Packaging",
       "Shipped",
@@ -161,68 +216,292 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-    const result = await pool.query(
-      `UPDATE orders
-       SET 
-         order_status = COALESCE($1, order_status),
-         courier_name = COALESCE($2, courier_name),
-         tracking_number = COALESCE($3, tracking_number),
-         updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4 AND order_status NOT IN ('Awaiting payment', 'Stock review')
-         AND (payment_status NOT IN ('Refunded', 'Partially refunded') OR $1 = 'Cancelled')
-       RETURNING *`,
-      [orderStatus || null, courierName || null, trackingNumber || null, id]
-    );
-
-    if (result.rows.length === 0) {
+    const currentRes = await pool.query("SELECT * FROM orders WHERE id = $1", [id]);
+    if (currentRes.rows.length === 0) {
       return res.status(404).json({ message: "Order not found." });
     }
+    const existing = currentRes.rows[0];
+
+    if (["Awaiting payment", "Stock review"].includes(existing.order_status)) {
+      if (!(existing.order_status === "Stock review" && orderStatus === "Cancelled")) {
+        return res.status(409).json({
+          message: `Cannot change status while order is in "${existing.order_status}".`,
+        });
+      }
+    }
+
+    if (
+      ["Refunded", "Partially refunded"].includes(existing.payment_status) &&
+      orderStatus &&
+      orderStatus !== "Cancelled"
+    ) {
+      return res.status(409).json({
+        message: "Refunded orders cannot be moved back into fulfillment.",
+      });
+    }
+
+    const nextStatus = orderStatus || existing.order_status;
+    const cleanCourier =
+      courierName !== undefined ? (String(courierName || "").trim() || null) : existing.courier_name;
+    const cleanTracking =
+      trackingNumber !== undefined ? (String(trackingNumber || "").trim() || null) : existing.tracking_number;
+    const cleanReason =
+      cancellationReason !== undefined
+        ? (String(cancellationReason || "").trim() || null)
+        : existing.cancellation_reason;
+
+    const statusChanged = nextStatus !== existing.order_status;
+    const trackingChanged =
+      cleanCourier !== existing.courier_name || cleanTracking !== existing.tracking_number;
+
+    const result = await pool.query(
+      `UPDATE orders
+       SET
+         order_status = $1,
+         courier_name = $2,
+         tracking_number = $3,
+         cancellation_reason = $4,
+         shipped_at = CASE WHEN $1 = 'Shipped' AND shipped_at IS NULL THEN NOW() ELSE shipped_at END,
+         delivered_at = CASE WHEN $1 = 'Delivered' AND delivered_at IS NULL THEN NOW() ELSE delivered_at END,
+         cancelled_at = CASE WHEN $1 = 'Cancelled' AND cancelled_at IS NULL THEN NOW() ELSE cancelled_at END,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5
+       RETURNING *`,
+      [nextStatus, cleanCourier, cleanTracking, cleanReason, id]
+    );
 
     const updatedOrder = result.rows[0];
 
-    // Trigger Order Shipped notification email if status is Shipped
-    if (orderStatus === "Shipped" && updatedOrder.customer_email) {
-      (async () => {
-        try {
-          if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) {
-            const { sendEmail } = await import("../services/emailService.js");
-            await sendEmail({
-              to: updatedOrder.customer_email,
-              subject: `📦 Your Order Has Shipped: ${updatedOrder.order_number} - The Decant Bar`,
-              html: `
-                <div style="font-family: Arial, sans-serif; background: #11110f; color: #f4efe6; padding: 24px; border-radius: 8px; border: 1px solid rgba(198,161,91,0.3);">
-                  <h2 style="color: #c6a15b; margin-top: 0; text-align: center;">The Decant Bar</h2>
-                  <p style="text-align: center; color: #8e8a82; font-size: 13px;">Your Handcrafted Decants Are On The Way!</p>
-                  <hr style="border: 0; border-top: 1px solid rgba(198,161,91,0.2); margin: 20px 0;" />
-                  <p>Dear ${updatedOrder.customer_name},</p>
-                  <p>Great news! Your fragrance decants have been securely packaged and handed over to our courier partner.</p>
-                  <div style="background: #171715; border-left: 4px solid #c6a15b; padding: 14px 18px; margin: 16px 0;">
-                    <p style="margin: 4px 0;"><strong>Order Number:</strong> ${updatedOrder.order_number}</p>
-                    <p style="margin: 4px 0;"><strong>Courier Partner:</strong> ${updatedOrder.courier_name || "Express Courier"}</p>
-                    <p style="margin: 4px 0;"><strong>Tracking AWB:</strong> <span style="color: #c6a15b; font-weight: bold;">${updatedOrder.tracking_number || "Provided upon pickup"}</span></p>
-                    <p style="margin: 4px 0;"><strong>Delivery Destination:</strong> ${updatedOrder.shipping_address}, ${updatedOrder.city} - ${updatedOrder.pincode}</p>
-                  </div>
-                  <p style="font-size: 13px; color: #c5c1b9;">
-                    Your parcel will typically arrive within 2–4 business days. Allow your decants 24 hours to settle after transit before sampling for optimal fragrance notes.
-                  </p>
-                </div>
-              `,
-              text: `Your order ${updatedOrder.order_number} has shipped via ${updatedOrder.courier_name || "Express Courier"}. Tracking: ${updatedOrder.tracking_number || "In transit"}.`,
-            });
-          }
-        } catch (emailErr) {
-          console.warn("Order shipped email skipped/failed:", emailErr.message);
-        }
-      })();
+    if (statusChanged) {
+      const descParts = [`Status changed from ${existing.order_status} to ${nextStatus}.`];
+      if (cleanCourier || cleanTracking) {
+        descParts.push(
+          `Courier: ${cleanCourier || "Assigned"}, AWB: ${cleanTracking || "Pending"}`
+        );
+      }
+      if (nextStatus === "Cancelled" && cleanReason) {
+        descParts.push(`Reason: ${cleanReason}`);
+      }
+      await recordOrderEvent({
+        orderId: updatedOrder.id,
+        eventType: `status_${nextStatus.toLowerCase().replace(/\s+/g, "_")}`,
+        title: `Order ${nextStatus}`,
+        description: descParts.join(" "),
+        actorType: "admin",
+        actorId: req.user?.id || null,
+      });
+    } else if (trackingChanged && (cleanCourier || cleanTracking)) {
+      await recordOrderEvent({
+        orderId: updatedOrder.id,
+        eventType: "shipment_updated",
+        title: "Shipment Tracking Updated",
+        description: `Courier: ${cleanCourier || "Assigned"}, AWB: ${cleanTracking || "Pending"}`,
+        actorType: "admin",
+        actorId: req.user?.id || null,
+      });
     }
 
+    // Dispatch lifecycle email ONLY when status actually changes or valid tracking details are added/corrected
+    const hasValidTrackingUpdate =
+      trackingChanged && Boolean(cleanTracking) && Boolean(cleanCourier);
+    const shouldNotify =
+      statusChanged ||
+      (hasValidTrackingUpdate &&
+        ["Confirmed", "In Packaging", "Shipped", "Out for Delivery"].includes(nextStatus));
+
+    if (shouldNotify && validStatuses.includes(nextStatus) && nextStatus !== "Pending") {
+      const emailEventType =
+        !statusChanged && hasValidTrackingUpdate && ["Confirmed", "In Packaging"].includes(nextStatus)
+          ? "Shipped"
+          : nextStatus;
+      await sendOrderLifecycleEmail(updatedOrder.id, emailEventType, {
+        extra: { cancellationReason: cleanReason },
+        eventKey: hasValidTrackingUpdate
+          ? `customer:${emailEventType}:${cleanCourier}:${cleanTracking}`
+          : `customer:${emailEventType}`,
+      });
+    }
+
+    const [timeline, email_logs] = await Promise.all([
+      getOrderTimeline(updatedOrder.id),
+      getOrderEmailLogs(updatedOrder.id),
+    ]);
+
     res.json({
-      message: "Order updated successfully.",
-      order: updatedOrder,
+      message: statusChanged || trackingChanged ? "Order updated successfully." : "No changes detected.",
+      order: {
+        ...updatedOrder,
+        tracking_url: getCourierTrackingUrl(updatedOrder.courier_name, updatedOrder.tracking_number),
+        timeline,
+        email_logs,
+      },
     });
   } catch (error) {
     console.error("Update order error:", error);
     res.status(500).json({ message: "Failed to update order status." });
+  }
+};
+
+// @desc    Initiate Cashfree refund for a paid online order
+// @route   POST /api/admin/orders/:id/refund
+// @access  Private / Admin
+export const initiateAdminRefund = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { amount, reason } = req.body || {};
+    const orderRes = await pool.query("SELECT * FROM orders WHERE id = $1", [id]);
+    if (!orderRes.rows.length) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+    const order = orderRes.rows[0];
+    if (!order.cashfree_order_id) {
+      return res.status(400).json({ message: "Only Cashfree online orders can be refunded here." });
+    }
+    if (!["Paid", "Partially refunded"].includes(order.payment_status)) {
+      return res.status(409).json({ message: "Order must be Paid before initiating a refund." });
+    }
+
+    const remaining = Math.max(0, Number(order.total_amount) - Number(order.refunded_amount || 0));
+    const refundAmount = amount ? Number(amount) : remaining;
+    if (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > remaining + 0.01) {
+      return res.status(400).json({ message: `Refund amount must be between ₹1 and ₹${remaining.toFixed(2)}.` });
+    }
+
+    const gwRefund = await createCashfreeRefund({
+      cashfreeOrderId: order.cashfree_order_id,
+      refundAmount,
+      refundNote: reason || `Refund for ${order.order_number}`,
+    });
+
+    const gwStatus = String(gwRefund?.refund_status || "").toUpperCase();
+    const newRefundStatus =
+      gwStatus === "SUCCESS"
+        ? Math.abs(refundAmount - remaining) < 0.01
+          ? "Refunded"
+          : "Partially refunded"
+        : gwStatus === "CANCELLED" || gwStatus === "ONHOLD"
+        ? "Refund Failed"
+        : "Refund Processing";
+
+    const nextPaymentStatus =
+      newRefundStatus === "Refunded"
+        ? "Refunded"
+        : newRefundStatus === "Partially refunded"
+        ? "Partially refunded"
+        : order.payment_status;
+
+    const newRefundedTotal =
+      gwStatus === "SUCCESS"
+        ? Number(order.refunded_amount || 0) + refundAmount
+        : Number(order.refunded_amount || 0);
+
+    const updated = await pool.query(
+      `UPDATE orders
+       SET refund_status = $1,
+           payment_status = $2,
+           refunded_amount = $3,
+           updated_at = NOW()
+       WHERE id = $4
+       RETURNING *`,
+      [newRefundStatus, nextPaymentStatus, newRefundedTotal, order.id]
+    );
+
+    await recordOrderEvent({
+      orderId: order.id,
+      eventType: "refund_initiated",
+      title: newRefundStatus,
+      description: `Refund of ₹${refundAmount.toFixed(2)} initiated via Cashfree (${gwRefund?.refund_id || "pending"}).`,
+      actorType: "admin",
+      actorId: req.user?.id || null,
+    });
+
+    await sendOrderLifecycleEmail(order.id, "refund_update", {
+      eventKey: `customer:refund:${gwRefund?.refund_id || Date.now()}`,
+    });
+
+    res.json({
+      message: `Refund status: ${newRefundStatus}`,
+      order: updated.rows[0],
+    });
+  } catch (error) {
+    console.error("Initiate refund error:", error);
+    res.status(502).json({ message: error.message || "Failed to initiate Cashfree refund." });
+  }
+};
+
+// @desc    Mark a COD order as Paid after cash collection (strictly blocked for online orders)
+// @route   POST /api/admin/orders/:id/collect-cod
+// @access  Private / Admin
+export const collectCodPayment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const orderRes = await pool.query("SELECT * FROM orders WHERE id = $1", [id]);
+    if (!orderRes.rows.length) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+    const order = orderRes.rows[0];
+    const paymentInfo = classifyOrderPayment(order);
+    if (!paymentInfo.isCod) {
+      return res.status(400).json({
+        message: "Online orders cannot be manually marked as Paid without verified gateway confirmation.",
+      });
+    }
+    if (order.payment_status === "Paid") {
+      return res.json({ message: "COD payment is already marked Paid.", order });
+    }
+
+    const updated = await pool.query(
+      `UPDATE orders
+       SET payment_status = 'Paid',
+           paid_at = COALESCE(paid_at, NOW()),
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [order.id]
+    );
+
+    await recordOrderEvent({
+      orderId: order.id,
+      eventType: "payment_received",
+      title: "COD Payment Collected",
+      description: `Cash on Delivery amount ₹${order.total_amount} collected.`,
+      actorType: "admin",
+      actorId: req.user?.id || null,
+    });
+
+    await sendOrderLifecycleEmail(order.id, "payment_received");
+
+    res.json({
+      message: "COD payment marked as Paid.",
+      order: updated.rows[0],
+    });
+  } catch (error) {
+    console.error("Collect COD payment error:", error);
+    res.status(500).json({ message: "Failed to record COD payment." });
+  }
+};
+
+// @desc    Retry a failed email notification from order_email_logs
+// @route   POST /api/admin/orders/:id/retry-email/:logId
+// @access  Private / Admin
+export const retryAdminOrderEmail = async (req, res) => {
+  try {
+    const { id, logId } = req.params;
+    const result = await retryOrderEmailLog(id, logId);
+    const email_logs = await getOrderEmailLogs(id);
+    if (!result.success) {
+      return res.status(400).json({
+        message: result.error || "Email retry failed.",
+        email_logs,
+      });
+    }
+    res.json({
+      message: "Notification email sent successfully.",
+      email_logs,
+    });
+  } catch (error) {
+    console.error("Retry email error:", error);
+    res.status(500).json({ message: "Failed to retry notification email." });
   }
 };
 
@@ -739,16 +1018,29 @@ export const uploadProductImage = async (req, res) => {
       return res.status(400).json({ message: "No image data provided" });
     }
 
+    const ALLOWED_IMAGE_SUBTYPES = new Set(["jpeg", "jpg", "png", "webp", "avif"]);
     // Match data URI scheme: data:image/png;base64,....
-    const matches = image.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    const matches = typeof image === "string"
+      ? image.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/)
+      : null;
     if (!matches) {
-      // If it's already a URL or path, just echo it back
-      return res.json({ success: true, imageUrl: image });
+      if (typeof image === "string" && (/^https?:\/\//i.test(image.trim()) || image.trim().startsWith("/images/"))) {
+        return res.json({ success: true, imageUrl: image.trim() });
+      }
+      return res.status(400).json({ message: "Invalid image URL or data format." });
     }
 
-    const mimeType = `image/${matches[1].toLowerCase()}`;
+    const subtype = matches[1].toLowerCase();
+    if (!ALLOWED_IMAGE_SUBTYPES.has(subtype)) {
+      return res.status(400).json({ message: "Unsupported image type. Allowed: JPEG, PNG, WebP, AVIF." });
+    }
+
+    const mimeType = `image/${subtype === "jpg" ? "jpeg" : subtype}`;
     const base64Data = matches[2];
     const buffer = Buffer.from(base64Data, "base64");
+    if (buffer.length > 10 * 1024 * 1024) {
+      return res.status(400).json({ message: "Image size must not exceed 10MB." });
+    }
 
     const result = await uploadPerfumeImage({
       buffer,
@@ -826,12 +1118,20 @@ export const saveFragranceNoteImage = async (req, res) => {
 
     if (imageBase64) {
       // Manual upload from client
-      const matches = imageBase64.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+      const matches = typeof imageBase64 === "string"
+        ? imageBase64.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/)
+        : null;
       if (!matches) {
         return res.status(400).json({ message: "Invalid image data format." });
       }
       const ext = matches[1].toLowerCase();
+      if (!["jpeg", "jpg", "png", "webp", "avif"].includes(ext)) {
+        return res.status(400).json({ message: "Unsupported image type. Allowed: JPEG, PNG, WebP, AVIF." });
+      }
       const buffer = Buffer.from(matches[2], "base64");
+      if (buffer.length > 10 * 1024 * 1024) {
+        return res.status(400).json({ message: "Image size must not exceed 10MB." });
+      }
       const uploadRes = await uploadNoteImage({
         buffer,
         noteKey,

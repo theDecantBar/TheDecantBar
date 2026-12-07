@@ -26,7 +26,19 @@ import pool from "./config/db.js";
 import { ensureAdminSchema } from "./scripts/initAdminDb.js";
 
 const app = express();
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
 
 // Verify and initialize necessary admin schema columns with automatic retry on transient failures
 let schemaPromise = null;
@@ -85,7 +97,7 @@ const corsOptions = {
     if (!origin) return callback(null, true);
 
     const isExplicitMatch = allowedOrigins.includes(origin);
-    const isVercelPreview = /^https:\/\/[\w-]+\.vercel\.app$/.test(origin);
+    const isVercelPreview = /^https:\/\/(?:the-?decant-?bar|decantbar)[\w-]*\.vercel\.app$/i.test(origin);
 
     const isLocalDev =
       process.env.NODE_ENV !== "production" &&
@@ -189,9 +201,13 @@ app.use("/api", (req, res) => {
 app.use((err, req, res, next) => {
   console.error("Express unhandled error:", err);
 
-  res.status(err.status || 500).json({
-    message: err.message || "Internal server error",
-  });
+  const status = err.status || 500;
+  const message =
+    status >= 500 && process.env.NODE_ENV === "production"
+      ? "Internal server error"
+      : err.message || "Internal server error";
+
+  res.status(status).json({ message });
 });
 
 export default app;

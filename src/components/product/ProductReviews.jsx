@@ -101,6 +101,7 @@ export default function ProductReviews({
         throw new Error(data.message || "Unable to load reviews.");
       }
 
+      setShowAllReviews(false);
       setReviews(data.reviews || []);
       setAverageRating(Number(data.average_rating || 0));
       setReviewCount(Number(data.review_count || 0));
@@ -140,8 +141,10 @@ export default function ProductReviews({
   }, [productId, token, showNotice]);
 
   useEffect(() => {
-    setShowAllReviews(false);
-    loadReviews();
+    const timer = setTimeout(() => {
+      loadReviews();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadReviews]);
 
   // Escape key closes modals
