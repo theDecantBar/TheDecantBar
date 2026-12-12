@@ -278,10 +278,7 @@ export default function Terms() {
                   contact@thedecantbar.com
                 </a>
               </p>
-              <p className="flex items-center gap-2 text-[#c5c1b9]">
-                <Phone size={14} className="text-[#c6a15b]" />
-                Phone: +91 95197 19993
-              </p>
+            
             </div>
           </section>
         </div>

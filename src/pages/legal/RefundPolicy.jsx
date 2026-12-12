@@ -192,10 +192,7 @@ export default function RefundPolicy() {
                   contact@thedecantbar.com
                 </a>
               </p>
-              <p className="flex items-center gap-2 text-[#c5c1b9]">
-                <Phone size={14} className="text-[#c6a15b]" />
-                Phone: +91 95197 19993
-              </p>
+              
               <p className="text-[#c6a15b] font-medium pt-1">
                 Please include your order ID when contacting us.
               </p>

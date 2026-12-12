@@ -224,7 +224,7 @@ export default function Contact() {
                     </span>
                     <span className="text-sm text-[#c5c1b9] flex items-center gap-1.5 mt-0.5">
                       <Phone size={14} className="text-[#c6a15b]" />
-                      +91 95197 19993
+                      +91 9988789993
                     </span>
                   </div>
                 </div>
