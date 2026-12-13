@@ -193,7 +193,7 @@ export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
   if (url && !fileBuffer) {
     const fetchRes = await fetch(url, {
       headers: {
-        "User-Agent": "TheDecantBar/1.0 (https://thedecantbar.com; contact@thedecantbar.com)",
+        "User-Agent": "TheDecantBar/1.0 (https://thedecantbar.com; thedecantbarofficial@gmail.com)",
         Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
       },
     });

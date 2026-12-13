@@ -6,7 +6,7 @@
  * API keys are kept strictly on the backend in environment variables.
  */
 
-const USER_AGENT = "TheDecantBar/1.0 (https://thedecantbar.com; contact@thedecantbar.com)";
+const USER_AGENT = "TheDecantBar/1.0 (https://thedecantbar.com; thedecantbarofficial@gmail.com)";
 
 /**
  * Refines a fragrance note name into effective botanical / ingredient search terms.

@@ -36,10 +36,10 @@ const contactChannels = [
   {
     icon: Mail,
     badge: "Drop Us a Line",
-    title: "contact@thedecantbar.com",
+    title: "thedecantbarofficial@gmail.com",
     subtitle: "Average response within 24–48 hours",
     actionText: "Email Concierge",
-    href: "mailto:contact@thedecantbar.com",
+    href: "mailto:thedecantbarofficial@gmail.com",
   },
 ];
 
@@ -102,7 +102,7 @@ export default function Contact() {
     } catch (err) {
       setError(
         err.message ||
-          "Unable to deliver your message at this time. Please try again or email us directly at contact@thedecantbar.com."
+          "Unable to deliver your message at this time. Please try again or email us directly at thedecantbarofficial@gmail.com."
       );
     } finally {
       setSubmitting(false);
@@ -210,11 +210,11 @@ export default function Contact() {
                       Email
                     </span>
                     <a
-                      href="mailto:contact@thedecantbar.com"
+                      href="mailto:thedecantbarofficial@gmail.com"
                       className="text-sm text-[#c6a15b] hover:text-[#d8c08a] transition underline decoration-white/20 underline-offset-4 flex items-center gap-1.5 mt-0.5"
                     >
                       <Mail size={14} />
-                      contact@thedecantbar.com
+                      thedecantbarofficial@gmail.com
                     </a>
                   </div>
 
@@ -373,10 +373,10 @@ export default function Contact() {
                     Direct Email:
                   </span>{" "}
                   <a
-                    href="mailto:contact@thedecantbar.com"
+                    href="mailto:thedecantbarofficial@gmail.com"
                     className="text-[#c6a15b] underline hover:text-[#d8c08a]"
                   >
-                    contact@thedecantbar.com
+                    thedecantbarofficial@gmail.com
                   </a>
                 </p>
                 <p>

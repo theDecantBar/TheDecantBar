@@ -272,10 +272,10 @@ export default function Terms() {
                 <Mail size={14} className="text-[#c6a15b]" />
                 Email:{" "}
                 <a
-                  href="mailto:contact@thedecantbar.com"
+                  href="mailto:thedecantbarofficial@gmail.com"
                   className="text-[#c6a15b] underline"
                 >
-                  contact@thedecantbar.com
+                  thedecantbarofficial@gmail.com
                 </a>
               </p>
             

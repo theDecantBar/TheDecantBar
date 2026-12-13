@@ -205,10 +205,10 @@ export default function ShippingPolicy() {
                 <Mail size={14} className="text-[#c6a15b]" />
                 Email:{" "}
                 <a
-                  href="mailto:contact@thedecantbar.com"
+                  href="mailto:thedecantbarofficial@gmail.com"
                   className="text-[#c6a15b] underline"
                 >
-                  contact@thedecantbar.com
+                  thedecantbarofficial@gmail.com
                 </a>
               </p>
               <p className="flex items-center gap-2 text-[#c5c1b9]">

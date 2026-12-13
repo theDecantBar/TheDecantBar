@@ -62,11 +62,11 @@ export default function Footer() {
 
             <div className="space-y-2 pt-1 text-xs text-[#c5c1b9]">
               <a
-                href="mailto:contact@thedecantbar.com"
+                href="mailto:thedecantbarofficial@gmail.com"
                 className="inline-flex items-center gap-2 transition-colors hover:text-[#c6a15b]"
               >
                 <Mail size={14} className="text-[#c6a15b] shrink-0" />
-                <span>contact@thedecantbar.com</span>
+                <span>thedecantbarofficial@gmail.com</span>
               </a>
 
               <div className="flex items-center gap-2 text-[#8e8a82]">
