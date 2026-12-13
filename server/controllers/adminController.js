@@ -198,6 +198,10 @@ export const getAdminOrders = async (req, res) => {
 export const updateOrderStatus = async (req, res) => {
   try {
     const { id } = req.params;
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId) || numericId <= 0 || !/^\d+$/.test(String(id).trim())) {
+      return res.status(400).json({ message: "Invalid order ID." });
+    }
     const { orderStatus, courierName, trackingNumber, cancellationReason } = req.body;
 
     const validStatuses = [
@@ -257,17 +261,17 @@ export const updateOrderStatus = async (req, res) => {
     const result = await pool.query(
       `UPDATE orders
        SET
-         order_status = $1,
+         order_status = $1::varchar,
          courier_name = $2,
          tracking_number = $3,
          cancellation_reason = $4,
-         shipped_at = CASE WHEN $1 = 'Shipped' AND shipped_at IS NULL THEN NOW() ELSE shipped_at END,
-         delivered_at = CASE WHEN $1 = 'Delivered' AND delivered_at IS NULL THEN NOW() ELSE delivered_at END,
-         cancelled_at = CASE WHEN $1 = 'Cancelled' AND cancelled_at IS NULL THEN NOW() ELSE cancelled_at END,
+         shipped_at = CASE WHEN $1::text = 'Shipped' AND shipped_at IS NULL THEN NOW() ELSE shipped_at END,
+         delivered_at = CASE WHEN $1::text = 'Delivered' AND delivered_at IS NULL THEN NOW() ELSE delivered_at END,
+         cancelled_at = CASE WHEN $1::text = 'Cancelled' AND cancelled_at IS NULL THEN NOW() ELSE cancelled_at END,
          updated_at = CURRENT_TIMESTAMP
        WHERE id = $5
        RETURNING *`,
-      [nextStatus, cleanCourier, cleanTracking, cleanReason, id]
+      [nextStatus, cleanCourier, cleanTracking, cleanReason, numericId]
     );
 
     const updatedOrder = result.rows[0];
@@ -338,7 +342,10 @@ export const updateOrderStatus = async (req, res) => {
     });
   } catch (error) {
     console.error("Update order error:", error);
-    res.status(500).json({ message: "Failed to update order status." });
+    const safeDetail = error?.code
+      ? `Database error (${error.code}): ${error.message}`
+      : error?.message || "Unexpected server error while updating shipment details.";
+    res.status(500).json({ message: safeDetail });
   }
 };
 

@@ -39,7 +39,7 @@ export async function updateAdminOrderStatus(token, orderId, updateData) {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update order");
+    throw new Error(err.message || `Failed to update shipment details (HTTP ${res.status})`);
   }
   return res.json();
 }

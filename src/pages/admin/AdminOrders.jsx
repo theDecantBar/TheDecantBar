@@ -39,6 +39,7 @@ const COURIER_PRESETS = [
   "Delhivery",
   "Blue Dart",
   "DTDC",
+  "Shree Maruti",
   "Shiprocket",
   "India Post",
   "Xpressbees",
@@ -75,6 +76,7 @@ export default function AdminOrders() {
   // Form states for status/courier modal or inline updater
   const [updatingId, setUpdatingId] = useState(null);
   const [updateFeedback, setUpdateFeedback] = useState({});
+  const [updateErrors, setUpdateErrors] = useState({});
 
   const loadOrders = useCallback(async () => {
     try {
@@ -142,8 +144,10 @@ export default function AdminOrders() {
     trackingNumber,
     cancellationReason
   ) => {
+    if (updatingId === orderId) return;
     try {
       setUpdatingId(orderId);
+      setUpdateErrors((prev) => ({ ...prev, [orderId]: "" }));
       const res = await updateAdminOrderStatus(token, orderId, {
         orderStatus: newStatus,
         courierName: courierName || null,
@@ -155,10 +159,14 @@ export default function AdminOrders() {
         prev.map((o) => (o.id === orderId ? { ...o, ...res.order } : o))
       );
 
-      setUpdateFeedback({ [orderId]: res.message || "Status updated successfully!" });
+      setUpdateFeedback({ [orderId]: res.message || "Shipment details updated!" });
       setTimeout(() => setUpdateFeedback({}), 3500);
     } catch (err) {
-      alert(err.message || "Failed to update order");
+      console.error("Shipment update error:", err);
+      setUpdateErrors((prev) => ({
+        ...prev,
+        [orderId]: err?.message || "Unexpected error updating shipment details.",
+      }));
     } finally {
       setUpdatingId(null);
     }
@@ -555,6 +563,7 @@ export default function AdminOrders() {
                       order={order}
                       isUpdating={updatingId === order.id}
                       feedback={updateFeedback[order.id]}
+                      errorMessage={updateErrors[order.id]}
                       onSave={handleUpdateSubmit}
                     />}
 
@@ -658,7 +667,7 @@ export default function AdminOrders() {
 }
 
 // Sub-component for editing order status, courier, AWB, and cancellation reason
-function OrderFulfillmentForm({ order, isUpdating, feedback, onSave }) {
+function OrderFulfillmentForm({ order, isUpdating, feedback, errorMessage, onSave }) {
   const orderSyncKey = `${order.id}|${order.order_status || "Confirmed"}|${order.courier_name || ""}|${order.tracking_number || ""}|${order.cancellation_reason || ""}`;
   const [prevOrderSyncKey, setPrevOrderSyncKey] = useState(orderSyncKey);
   const [status, setStatus] = useState(order.order_status || "Confirmed");
@@ -768,6 +777,12 @@ function OrderFulfillmentForm({ order, isUpdating, feedback, onSave }) {
             placeholder="e.g. Customer requested cancellation / Item out of stock"
             className="w-full rounded-xl bg-[#11110f] border border-white/15 px-3 py-2.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none"
           />
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          {errorMessage}
         </div>
       )}
 
