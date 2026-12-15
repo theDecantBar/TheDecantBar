@@ -13,12 +13,14 @@ import {
   ExternalLink,
   DollarSign,
   Package,
+  PackageX,
   History,
   MessageCircle,
   Droplets,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAdminProducts, updateAdminVariantStock, bulkUpdateAllAdminStock } from "../../services/adminApi";
+import { invalidateProductsCache } from "../../services/api";
 
 export default function AdminInventory() {
   const { token } = useAuth();
@@ -39,6 +41,7 @@ export default function AdminInventory() {
     targetStock: 0,
     variantId: null,
     isBulkAll: false,
+    isOutOfStock: false,
   });
 
   // Filters & Search
@@ -216,15 +219,43 @@ export default function AdminInventory() {
       targetStock: target,
       variantId: row.variantId,
       isBulkAll: false,
+      isOutOfStock: false,
+    });
+  };
+
+  // Mark individual variant Out of Stock (sets stock = 0 via confirmation dialog)
+  const requestOutOfStock = (row) => {
+    if (updatingId === row.variantId || row.stock <= 0) return;
+    const sizeLabel = `${row.sizeMl}ml`;
+    setConfirmModal({
+      isOpen: true,
+      title: "Mark Variant Out of Stock",
+      message: `Are you sure you want to mark ${row.productName} – ${sizeLabel} as Out of Stock?`,
+      productName: row.productName,
+      sizeMl: row.sizeMl,
+      currentStock: Number(row.stock) || 0,
+      addedStock: -(Number(row.stock) || 0),
+      targetStock: 0,
+      variantId: row.variantId,
+      isBulkAll: false,
+      isOutOfStock: true,
     });
   };
 
   // Quick Inline Stock Update Handler
-  const handleStockUpdate = async (variantId, newStock, productName = "", sizeMl = "") => {
+  const handleStockUpdate = async (
+    variantId,
+    newStock,
+    productName = "",
+    sizeMl = "",
+    { isOutOfStock = false } = {}
+  ) => {
+    if (updatingId === variantId) return;
     const cleanStock = Math.max(0, parseInt(newStock, 10) || 0);
     setUpdatingId(variantId);
     try {
       await updateAdminVariantStock(token, variantId, { stock: cleanStock });
+      invalidateProductsCache();
       setProducts((prev) =>
         prev.map((p) => ({
           ...p,
@@ -238,10 +269,12 @@ export default function AdminInventory() {
         delete next[String(variantId)];
         return next;
       });
-      const label = productName ? `${productName} (${sizeMl}ml)` : "Bottle variant";
+      const label = productName ? `${productName} – ${sizeMl}ml` : "Bottle variant";
       setFeedback({
         type: "success",
-        message: `✓ ${label} updated to ${cleanStock} bottles in database.`,
+        message: isOutOfStock
+          ? `${label} marked as Out of Stock.`
+          : `✓ ${productName ? `${productName} (${sizeMl}ml)` : "Bottle variant"} updated to ${cleanStock} bottles in database.`,
       });
       setTimeout(() => setFeedback(null), 4000);
     } catch (err) {
@@ -259,6 +292,7 @@ export default function AdminInventory() {
     try {
       if (confirmModal.isBulkAll) {
         await bulkUpdateAllAdminStock(token, confirmModal.targetStock || 10);
+        invalidateProductsCache();
         await refreshInventory();
         setFeedback({
           type: "success",
@@ -270,7 +304,8 @@ export default function AdminInventory() {
           confirmModal.variantId,
           confirmModal.targetStock,
           confirmModal.productName,
-          confirmModal.sizeMl
+          confirmModal.sizeMl,
+          { isOutOfStock: Boolean(confirmModal.isOutOfStock) }
         );
       }
       setConfirmModal({ isOpen: false });
@@ -296,6 +331,7 @@ export default function AdminInventory() {
     setDeducting(true);
     try {
       await updateAdminVariantStock(token, activeVariant.id, { stock: newStock });
+      invalidateProductsCache();
 
       // Update state
       setProducts((prev) =>
@@ -871,9 +907,9 @@ export default function AdminInventory() {
                       {/* Stock Health Badge */}
                       <td className="py-3.5 px-4">
                         {isSoldOut ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#1a1612] text-[#d49a6a] border border-[#b8845a]/40 rounded-full">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#d49a6a]" />
-                            Sold Out
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-red-950/70 text-red-300 border border-red-500/40 rounded-full">
+                            <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                            SOLD OUT
                           </span>
                         ) : isLow ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-amber-950/80 text-amber-300 border border-amber-500/40 rounded-full animate-pulse">
@@ -965,6 +1001,16 @@ export default function AdminInventory() {
                           >
                             +10
                           </button>
+                          <button
+                            type="button"
+                            title={isSoldOut ? "Already Out of Stock" : "Mark this variant Out of Stock (sets stock to 0)"}
+                            disabled={isUpdating || isSoldOut}
+                            onClick={() => requestOutOfStock(row)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-950/60 hover:bg-red-900/70 text-red-300 border border-red-500/40 hover:border-red-400/70 rounded-xl text-[11px] font-semibold transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                          >
+                            <PackageX size={12} />
+                            <span>Out of Stock</span>
+                          </button>
                           <Link
                             to={`/product/${row.productId}`}
                             target="_blank"
@@ -990,8 +1036,12 @@ export default function AdminInventory() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="w-full max-w-md border border-[#c6a15b]/40 bg-[#151512] shadow-2xl rounded-2xl p-6 relative">
             <div className="flex items-start gap-4">
-              <div className="p-3 rounded-full bg-[#c6a15b]/10 text-[#c6a15b] border border-[#c6a15b]/30 shrink-0">
-                <Boxes size={24} />
+              <div className={`p-3 rounded-full shrink-0 border ${
+                confirmModal.isOutOfStock
+                  ? "bg-red-950/60 text-red-300 border-red-500/40"
+                  : "bg-[#c6a15b]/10 text-[#c6a15b] border-[#c6a15b]/30"
+              }`}>
+                {confirmModal.isOutOfStock ? <PackageX size={24} /> : <Boxes size={24} />}
               </div>
               <div className="flex-1">
                 <h3 className="text-base font-semibold text-[#f4efe6]">
@@ -1064,12 +1114,21 @@ export default function AdminInventory() {
                 type="button"
                 disabled={modalLoading}
                 onClick={handleConfirmRestock}
-                className="flex items-center gap-2 px-5 py-2 bg-[#c6a15b] hover:bg-[#d8c08a] text-[#11110f] text-xs font-semibold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md"
+                className={`flex items-center gap-2 px-5 py-2 text-xs font-semibold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md ${
+                  confirmModal.isOutOfStock
+                    ? "bg-red-700 hover:bg-red-600 text-white border border-red-400/40"
+                    : "bg-[#c6a15b] hover:bg-[#d8c08a] text-[#11110f]"
+                }`}
               >
                 {modalLoading ? (
                   <>
                     <RefreshCw size={14} className="animate-spin" />
                     <span>Updating Database...</span>
+                  </>
+                ) : confirmModal.isOutOfStock ? (
+                  <>
+                    <PackageX size={14} />
+                    <span>Confirm Out of Stock</span>
                   </>
                 ) : (
                   <>

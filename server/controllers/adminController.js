@@ -904,6 +904,10 @@ export const getAdminReviews = async (req, res) => {
 export const updateVariantStock = async (req, res) => {
   try {
     const { id } = req.params;
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId) || numericId <= 0 || !/^\d+$/.test(String(id).trim())) {
+      return res.status(400).json({ message: "Invalid variant ID." });
+    }
     const { stock, active } = req.body;
 
     if (stock === undefined && active === undefined) {
@@ -948,6 +952,7 @@ export const updateVariantStock = async (req, res) => {
     }
 
     const updatedVariant = result.rows[0];
+    invalidateProductCache();
 
     // Trigger low stock email alert to owner when stock drops to <= 5
     if (cleanStock !== null && cleanStock <= 5) {
@@ -1005,6 +1010,7 @@ export const bulkUpdateAllStock = async (req, res) => {
     const { stock = 10 } = req.body;
     const cleanStock = Math.max(0, parseInt(stock, 10) || 0);
     const result = await pool.query("UPDATE product_variants SET stock = $1 RETURNING id", [cleanStock]);
+    invalidateProductCache();
     res.json({
       message: `All ${result.rowCount} bottle variants successfully updated to ${cleanStock} units.`,
       updatedCount: result.rowCount,
