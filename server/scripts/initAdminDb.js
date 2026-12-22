@@ -127,11 +127,18 @@ export async function ensureAdminSchema() {
       CREATE INDEX IF NOT EXISTS idx_order_items_holds ON order_items(variant_id) WHERE variant_id IS NOT NULL;
     `);
 
-    // 3. Ensure stock on product_variants
+    // 3. Ensure stock on product_variants & product-level archive columns on products
     await pool.query(`
       ALTER TABLE product_variants 
       ADD COLUMN IF NOT EXISTS stock INTEGER DEFAULT 50,
       ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT true;
+    `);
+
+    await pool.query(`
+      ALTER TABLE products
+      ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP WITH TIME ZONE;
+      CREATE INDEX IF NOT EXISTS idx_products_is_archived ON products (is_archived);
     `);
 
     // 4. Ensure fragrance_notes table exists

@@ -898,6 +898,76 @@ export const getAdminReviews = async (req, res) => {
   }
 };
 
+async function updateProductArchiveFlag(req, res, isArchived) {
+  const { id } = req.params;
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0 || !/^\d+$/.test(String(id).trim())) {
+    return res.status(400).json({ success: false, message: "Invalid product ID." });
+  }
+
+  const result = await pool.query(
+    `UPDATE products
+     SET is_archived = $1::boolean,
+         archived_at = CASE WHEN $1::boolean THEN NOW() ELSE NULL END
+     WHERE id = $2
+     RETURNING *`,
+    [isArchived, numericId]
+  );
+
+  if (result.rows.length === 0) {
+    return res.status(404).json({ success: false, message: "Product not found." });
+  }
+
+  invalidateProductCache();
+  const updatedProduct = result.rows[0];
+
+  return res.json({
+    success: true,
+    message: isArchived ? "Product archived successfully" : "Product unarchived successfully",
+    product: updatedProduct,
+  });
+}
+
+// @desc    Archive an entire product (product-level visibility toggle)
+// @route   PUT /api/admin/products/:id/archive
+// @access  Private / Admin
+export const archiveProduct = async (req, res) => {
+  try {
+    return await updateProductArchiveFlag(req, res, true);
+  } catch (error) {
+    console.error("Archive product error:", error);
+    return res.status(500).json({ success: false, message: "Failed to archive product." });
+  }
+};
+
+// @desc    Unarchive an entire product (restore storefront visibility)
+// @route   PUT /api/admin/products/:id/unarchive
+// @access  Private / Admin
+export const unarchiveProduct = async (req, res) => {
+  try {
+    return await updateProductArchiveFlag(req, res, false);
+  } catch (error) {
+    console.error("Unarchive product error:", error);
+    return res.status(500).json({ success: false, message: "Failed to unarchive product." });
+  }
+};
+
+// @desc    Archive or unarchive an entire product via explicit boolean body
+// @route   PUT /api/admin/products/:id/archive
+// @access  Private / Admin
+export const setProductArchiveStatus = async (req, res) => {
+  try {
+    const { isArchived } = req.body || {};
+    if (typeof isArchived !== "boolean") {
+      return res.status(400).json({ success: false, message: "isArchived boolean field is required." });
+    }
+    return await updateProductArchiveFlag(req, res, isArchived);
+  } catch (error) {
+    console.error("Archive product error:", error);
+    return res.status(500).json({ success: false, message: "Failed to update product archive status." });
+  }
+};
+
 // @desc    Update single decant variant stock quantity & active state
 // @route   PUT /api/admin/variants/:id/stock
 // @access  Private / Admin

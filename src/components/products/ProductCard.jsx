@@ -16,22 +16,30 @@ function ProductCard({ product }) {
   const wishlisted = isWishlisted(product.id);
   const [justAdded, setJustAdded] = useState(false);
 
+  const activeVariants = (product.variants || []).filter((v) => v.active !== false);
+  const firstAvailableVariant =
+    activeVariants.find((v) => Number(v.stock ?? 0) > 0) ?? activeVariants[0] ?? null;
+
   const [selectedVariantId, setSelectedVariantId] = useState(
-    () => product.variants?.[0]?.id ?? null
+    () => firstAvailableVariant?.id ?? null
   );
 
+  const rawSelectedVariant =
+    activeVariants.find((v) => v.id === selectedVariantId) ?? firstAvailableVariant;
+
   const selectedVariant =
-    product.variants?.find((v) => v.id === selectedVariantId) ??
-    product.variants?.[0] ??
-    null;
+    rawSelectedVariant && Number(rawSelectedVariant.stock ?? 0) <= 0 && firstAvailableVariant && Number(firstAvailableVariant.stock ?? 0) > 0
+      ? firstAvailableVariant
+      : rawSelectedVariant;
 
   const isSoldOut = selectedVariant
     ? Number(selectedVariant.stock ?? 0) <= 0
-    : false;
+    : true;
 
   const allSoldOut =
-    product.variants?.length > 0 &&
-    product.variants.every((v) => Number(v.stock ?? 0) <= 0);
+    activeVariants.length > 0
+      ? activeVariants.every((v) => Number(v.stock ?? 0) <= 0)
+      : true;
 
   const cartItemId = selectedVariant
     ? `${product.id}-${selectedVariant.id}`
@@ -149,18 +157,28 @@ function ProductCard({ product }) {
           aspectRatio="aspect-[1/0.92]"
           paddingClassName="p-2.5 sm:p-3"
           containerClassName="bg-[#181816]"
-          imageClassName="rounded-xl transition-transform duration-500 group-hover:scale-[1.03]"
+          hoverZoom={!allSoldOut}
+          imageClassName={`rounded-xl ${
+            allSoldOut
+              ? "sold-out-image"
+              : "transition-[opacity,filter,transform] duration-300 ease-out opacity-100 group-hover:scale-[1.03]"
+          }`}
           loading="lazy"
         >
-          {/* Left Badge: Sold Out or Low Stock */}
-          {(isSoldOut || allSoldOut) ? (
-            <div className="absolute left-2.5 top-2.5 z-10 rounded-full border border-white/20 bg-[#141412]/90 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#c5c1b9] backdrop-blur-sm">
-              Sold Out
+          {/* Centered OUT OF STOCK Label (Full Opacity, Separate Layer Above Image) */}
+          {allSoldOut ? (
+            <div
+              aria-label="Out of stock"
+              className="sold-out-label pointer-events-none flex w-full justify-center px-3"
+            >
+              <span className="rounded-lg border border-[#c6a15b]/45 bg-[#171715]/80 px-3 py-1.5 text-center text-[15px] sm:text-[18px] leading-tight font-semibold uppercase tracking-[2px] text-[#e6d5b2] shadow-[0_2px_10px_rgba(0,0,0,0.45)] backdrop-blur-sm">
+                Out of Stock
+              </span>
             </div>
           ) : selectedVariant &&
             Number(selectedVariant.stock ?? 0) > 0 &&
             Number(selectedVariant.stock ?? 0) <= 3 ? (
-            <div className="absolute left-2.5 top-2.5 z-10 rounded-full border border-amber-400/25 bg-[#141412]/90 px-2 py-0.5 text-[9px] font-semibold text-amber-400 backdrop-blur-sm">
+            <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 rounded-full border border-amber-400/35 bg-[#141412]/90 px-2.5 py-1 text-[10px] font-semibold text-amber-400 backdrop-blur-sm">
               {selectedVariant.stock} left
             </div>
           ) : null}
@@ -226,7 +244,7 @@ function ProductCard({ product }) {
           data-interactive="true"
           onClick={(e) => e.stopPropagation()}
         >
-          {product.variants?.map((variant) => {
+          {activeVariants.map((variant) => {
             const isSelected = selectedVariant?.id === variant.id;
             const variantSoldOut = Number(variant.stock ?? 0) <= 0;
 
@@ -237,14 +255,16 @@ function ProductCard({ product }) {
                 disabled={variantSoldOut}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedVariantId(variant.id);
+                  if (!variantSoldOut) {
+                    setSelectedVariantId(variant.id);
+                  }
                 }}
-                className={`h-6.5 px-2 rounded-md border font-sans text-[11px] tracking-wide transition cursor-pointer ${
-                  isSelected
-                    ? "border-[#c6a15b] bg-[#c6a15b]/15 font-semibold text-[#f4efe6]"
-                    : variantSoldOut
-                    ? "border-white/5 text-neutral-600 line-through cursor-not-allowed"
-                    : "border-white/12 text-[#a6a095] hover:border-white/30 hover:text-[#f4efe6]"
+                className={`h-6.5 px-2 rounded-md border font-sans text-[11px] tracking-wide transition ${
+                  variantSoldOut
+                    ? "border-white/15 bg-white/[0.03] text-[#9a9488] opacity-75 line-through cursor-not-allowed"
+                    : isSelected
+                    ? "border-[#c6a15b] bg-[#c6a15b]/15 font-semibold text-[#f4efe6] cursor-pointer"
+                    : "border-white/12 text-[#a6a095] hover:border-white/30 hover:text-[#f4efe6] cursor-pointer"
                 }`}
               >
                 {variant.size_ml}ml
@@ -271,12 +291,16 @@ function ProductCard({ product }) {
           </div>
 
           <div className="shrink-0">
-            {isSoldOut ? (
+            {allSoldOut || isSoldOut ? (
               <button
                 type="button"
-                onClick={handleProductClick}
-                aria-label={`Sold out. View ${product.name}`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#c5c1b9] transition hover:border-[#c6a15b] hover:text-[#c6a15b] cursor-pointer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  navigate(`/product/${product.id}?notify=1`);
+                }}
+                aria-label={`Sold out. Notify me for ${product.name}`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#c6a15b]/70 bg-[#c6a15b]/12 px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#e6d5b2] shadow-[0_2px_8px_rgba(198,161,91,0.12)] transition hover:border-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f] cursor-pointer"
               >
                 <Bell size={12} />
                 <span>Notify</span>

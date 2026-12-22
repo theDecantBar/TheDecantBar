@@ -1,4 +1,3 @@
-console.log("PRODUCT REVIEW ROUTES LOADED");
 import express from "express";
 import rateLimit from "express-rate-limit";
 
@@ -26,9 +25,6 @@ router.post("/:productId", protect, writeLimit, createProductReview);
 router.put("/:reviewId", protect, writeLimit, updateProductReview);
 router.delete("/:reviewId", protect, writeLimit, deleteProductReview);
 
-console.log(
-  "REGISTERED REVIEW ROUTES:",
-  router.stack.map((layer) => layer.route?.path)
-);
+
 
 export default router;

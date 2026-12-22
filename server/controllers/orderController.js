@@ -82,7 +82,7 @@ async function validateAndCalculateCart(client, items) {
                 p.name AS product_name, p.image_url
          FROM product_variants pv
          JOIN products p ON pv.product_id = p.id
-         WHERE pv.id = $1 AND pv.active IS NOT FALSE`,
+         WHERE pv.id = $1 AND pv.active IS NOT FALSE AND COALESCE(p.is_archived, false) = false`,
         [item.variantId]
       );
       if (vRes.rows.length > 0) {
@@ -96,7 +96,7 @@ async function validateAndCalculateCart(client, items) {
                 p.name AS product_name, p.image_url
          FROM product_variants pv
          JOIN products p ON pv.product_id = p.id
-         WHERE pv.product_id = $1 AND pv.size_ml = $2 AND pv.active IS NOT FALSE`,
+         WHERE pv.product_id = $1 AND pv.size_ml = $2 AND pv.active IS NOT FALSE AND COALESCE(p.is_archived, false) = false`,
         [item.productId || item.id, item.size_ml]
       );
       if (vRes.rows.length > 0) {

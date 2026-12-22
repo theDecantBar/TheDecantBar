@@ -10,6 +10,7 @@ import {
   searchAdminNoteImages, saveAdminNoteImage, fetchAdminNotes,
 } from "../../services/adminApi";
 import { getPerfumeProfile, KNOWN_PERFUMES } from "../../data/perfumeNotes";
+import { prepareAccordBars } from "../../utils/accordUtils";
 import {
   getNoteVisual,
   getAvailableNoteOptions,
@@ -2266,29 +2267,23 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
                   </span>
                 </div>
                 <div className="space-y-1.5 max-w-lg">
-                  {[...accords]
-                    .filter((a) => (a.name || "").trim())
-                    .sort((a, b) => (b.percentage ?? 0) - (a.percentage ?? 0))
-                    .map((a, idx) => {
-                      const widthPercent = Math.max(20, Math.min(100, a.percentage ?? 50));
-                      return (
-                        <div
-                          key={(a.name || "") + idx}
-                          className="h-6 rounded-lg flex items-center justify-between px-2.5 border border-white/5 shadow-sm transition-all duration-300"
-                          style={{
-                            backgroundColor: a.color || "#c6a15b",
-                            width: `${widthPercent}%`,
-                          }}
-                        >
-                          <span className="text-[11px] font-medium text-white/95 capitalize drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] truncate">
-                            {a.name}
-                          </span>
-                          <span className="text-[10px] font-mono font-bold text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] ml-2 shrink-0">
-                            {a.percentage ?? 50} wt
-                          </span>
-                        </div>
-                      );
-                    })}
+                  {prepareAccordBars(accords, { minWidth: 24 }).map((a, idx) => (
+                    <div
+                      key={`${a.name}-${idx}`}
+                      className="h-6 rounded-lg flex items-center justify-between px-2.5 border border-white/5 shadow-sm transition-all duration-300"
+                      style={{
+                        backgroundColor: a.color || "#c6a15b",
+                        width: `${a.widthPercent}%`,
+                      }}
+                    >
+                      <span className="text-[11px] font-medium text-white/95 capitalize drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] truncate">
+                        {a.name}
+                      </span>
+                      <span className="text-[10px] font-mono font-bold text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] ml-2 shrink-0">
+                        {a.weight ?? 50} wt
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

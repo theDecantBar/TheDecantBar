@@ -106,6 +106,36 @@ export async function deleteAdminProduct(token, productId) {
   return res.json();
 }
 
+export async function archiveAdminProduct(token, productId) {
+  const res = await fetch(`/api/admin/products/${productId}/archive`, {
+    method: "PUT",
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to archive product");
+  }
+  return res.json();
+}
+
+export async function unarchiveAdminProduct(token, productId) {
+  const res = await fetch(`/api/admin/products/${productId}/unarchive`, {
+    method: "PUT",
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to unarchive product");
+  }
+  return res.json();
+}
+
+export async function setAdminProductArchiveStatus(token, productId, isArchived) {
+  return isArchived
+    ? archiveAdminProduct(token, productId)
+    : unarchiveAdminProduct(token, productId);
+}
+
 export async function fetchAdminReviews(token) {
   const res = await fetch("/api/admin/reviews", {
     headers: getHeaders(token),

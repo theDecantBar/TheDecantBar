@@ -14,12 +14,19 @@ import {
   DollarSign,
   Package,
   PackageX,
+  Archive,
+  ArchiveRestore,
   History,
   MessageCircle,
   Droplets,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { fetchAdminProducts, updateAdminVariantStock, bulkUpdateAllAdminStock } from "../../services/adminApi";
+import {
+  fetchAdminProducts,
+  updateAdminVariantStock,
+  bulkUpdateAllAdminStock,
+  setAdminProductArchiveStatus,
+} from "../../services/adminApi";
 import { invalidateProductsCache } from "../../services/api";
 
 export default function AdminInventory() {
@@ -40,8 +47,11 @@ export default function AdminInventory() {
     addedStock: 0,
     targetStock: 0,
     variantId: null,
+    productId: null,
     isBulkAll: false,
     isOutOfStock: false,
+    isArchiveAction: false,
+    targetArchived: false,
   });
 
   // Filters & Search
@@ -128,6 +138,8 @@ export default function AdminInventory() {
           category: p.category || "Fragrance",
           gender: p.gender || "Unisex",
           imageUrl: p.image_url,
+          isArchived: Boolean(p.is_archived),
+          archivedAt: p.archived_at || null,
           variantId: v.id,
           sizeMl: v.size_ml,
           price: Number(v.price) || 0,
@@ -139,8 +151,10 @@ export default function AdminInventory() {
     return rows;
   }, [products]);
 
-  // Aggregate stats
+  // Aggregate stats (active non-archived variants counted separately from archived)
   const stats = useMemo(() => {
+    let activeCount = 0;
+    let archivedCount = 0;
     let totalUnits = 0;
     let lowCount = 0;
     let outCount = 0;
@@ -148,6 +162,11 @@ export default function AdminInventory() {
     let totalVal = 0;
 
     inventoryRows.forEach((r) => {
+      if (r.isArchived) {
+        archivedCount += 1;
+        return;
+      }
+      activeCount += 1;
       totalUnits += r.stock;
       totalVal += r.stock * r.price;
       if (r.stock <= 0) {
@@ -159,7 +178,7 @@ export default function AdminInventory() {
       }
     });
 
-    return { totalUnits, lowCount, outCount, healthyCount, totalVal };
+    return { activeCount, archivedCount, totalUnits, lowCount, outCount, healthyCount, totalVal };
   }, [inventoryRows]);
 
   // Filtered rows
@@ -171,6 +190,9 @@ export default function AdminInventory() {
         `${row.sizeMl}ml`.toLowerCase().includes(searchQuery.toLowerCase());
 
       if (!matchesSearch) return false;
+
+      if (activeTab === "archived") return row.isArchived;
+      if (row.isArchived) return false;
 
       if (activeTab === "low") return row.stock > 0 && row.stock <= 5;
       if (activeTab === "out") return row.stock <= 0;
@@ -239,6 +261,27 @@ export default function AdminInventory() {
       variantId: row.variantId,
       isBulkAll: false,
       isOutOfStock: true,
+      isArchiveAction: false,
+    });
+  };
+
+  // Request product-level Archive or Unarchive (affects ALL variants of the product)
+  const requestArchiveToggle = (row, shouldArchive) => {
+    if (modalLoading) return;
+    setConfirmModal({
+      isOpen: true,
+      title: shouldArchive ? `Archive ${row.productName}?` : `Unarchive ${row.productName}?`,
+      message: shouldArchive
+        ? `Archiving "${row.productName}" will hide the entire perfume and ALL of its size variants from the customer-facing website. Existing records, images, prices, and stock quantities will be preserved.`
+        : `Unarchiving "${row.productName}" will make it visible on the customer-facing website again with its existing details, images, prices, and current stock (no stock will be added automatically).`,
+      productName: row.productName,
+      sizeMl: row.sizeMl,
+      productId: row.productId,
+      variantId: null,
+      isBulkAll: false,
+      isOutOfStock: false,
+      isArchiveAction: true,
+      targetArchived: shouldArchive,
     });
   };
 
@@ -287,10 +330,37 @@ export default function AdminInventory() {
 
   // Safe Confirmation Restock Handler
   const handleConfirmRestock = async () => {
-    if (!confirmModal.isOpen) return;
+    if (!confirmModal.isOpen || modalLoading) return;
     setModalLoading(true);
     try {
-      if (confirmModal.isBulkAll) {
+      if (confirmModal.isArchiveAction) {
+        const res = await setAdminProductArchiveStatus(
+          token,
+          confirmModal.productId,
+          confirmModal.targetArchived
+        );
+        invalidateProductsCache();
+        setProducts((prev) =>
+          prev.map((p) =>
+            String(p.id) === String(confirmModal.productId)
+              ? {
+                  ...p,
+                  is_archived: confirmModal.targetArchived,
+                  archived_at: res?.product?.archived_at ?? (confirmModal.targetArchived ? new Date().toISOString() : null),
+                }
+              : p
+          )
+        );
+        setFeedback({
+          type: "success",
+          message:
+            res?.message ||
+            (confirmModal.targetArchived
+              ? `"${confirmModal.productName}" archived and hidden from storefront.`
+              : `"${confirmModal.productName}" unarchived and restored to storefront.`),
+        });
+        setTimeout(() => setFeedback(null), 5000);
+      } else if (confirmModal.isBulkAll) {
         await bulkUpdateAllAdminStock(token, confirmModal.targetStock || 10);
         invalidateProductsCache();
         await refreshInventory();
@@ -768,7 +838,7 @@ export default function AdminInventory() {
                   : "bg-white/5 text-[#c5c1b9] hover:bg-white/10"
               }`}
             >
-              All Variants ({inventoryRows.length})
+              All Variants ({stats.activeCount})
             </button>
 
             <button
@@ -808,6 +878,19 @@ export default function AdminInventory() {
             >
               <CheckCircle2 size={13} />
               In Stock ({stats.healthyCount})
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("archived")}
+              className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wider rounded-xl transition cursor-pointer flex items-center gap-1.5 ${
+                activeTab === "archived"
+                  ? "bg-[#7a6b48] text-[#f4efe6] border border-[#c6a15b]/50"
+                  : "bg-white/5 text-[#a6a095] border border-white/10 hover:border-[#c6a15b]/40 hover:text-[#d8c08a]"
+              }`}
+            >
+              <Archive size={13} />
+              Archived ({stats.archivedCount})
             </button>
           </div>
 
@@ -906,7 +989,12 @@ export default function AdminInventory() {
 
                       {/* Stock Health Badge */}
                       <td className="py-3.5 px-4">
-                        {isSoldOut ? (
+                        {row.isArchived ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-white/5 text-[#a6a095] border border-white/20 rounded-full">
+                            <Archive size={10} />
+                            Archived
+                          </span>
+                        ) : isSoldOut ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-red-950/70 text-red-300 border border-red-500/40 rounded-full">
                             <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                             SOLD OUT
@@ -1001,25 +1089,50 @@ export default function AdminInventory() {
                           >
                             +10
                           </button>
-                          <button
-                            type="button"
-                            title={isSoldOut ? "Already Out of Stock" : "Mark this variant Out of Stock (sets stock to 0)"}
-                            disabled={isUpdating || isSoldOut}
-                            onClick={() => requestOutOfStock(row)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-950/60 hover:bg-red-900/70 text-red-300 border border-red-500/40 hover:border-red-400/70 rounded-xl text-[11px] font-semibold transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                          >
-                            <PackageX size={12} />
-                            <span>Out of Stock</span>
-                          </button>
-                          <Link
-                            to={`/product/${row.productId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="View on Storefront"
-                            className="p-1.5 text-[#8e8a82] hover:text-[#c6a15b] transition cursor-pointer"
-                          >
-                            <ExternalLink size={14} />
-                          </Link>
+                          {row.isArchived ? (
+                            <button
+                              type="button"
+                              title="Unarchive perfume and restore it to the storefront"
+                              disabled={modalLoading}
+                              onClick={() => requestArchiveToggle(row, false)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#c6a15b]/15 hover:bg-[#c6a15b] text-[#e6d5b2] hover:text-[#11110f] border border-[#c6a15b]/50 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition cursor-pointer disabled:opacity-40"
+                            >
+                              <ArchiveRestore size={12} />
+                              <span>Unarchive</span>
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                title={isSoldOut ? "Already Out of Stock" : "Mark this variant Out of Stock (sets stock to 0)"}
+                                disabled={isUpdating || isSoldOut}
+                                onClick={() => requestOutOfStock(row)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-950/60 hover:bg-red-900/70 text-red-300 border border-red-500/40 hover:border-red-400/70 rounded-xl text-[11px] font-semibold transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                              >
+                                <PackageX size={12} />
+                                <span>Out of Stock</span>
+                              </button>
+                              <button
+                                type="button"
+                                title="Archive entire perfume (hides all sizes from storefront)"
+                                disabled={modalLoading || isUpdating}
+                                onClick={() => requestArchiveToggle(row, true)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1f1d18] hover:bg-[#2a261d] text-[#c6b287] border border-[#9b824b]/35 hover:border-[#c6a15b]/60 rounded-xl text-[11px] font-semibold transition cursor-pointer disabled:opacity-40"
+                              >
+                                <Archive size={12} />
+                                <span>Archive</span>
+                              </button>
+                              <Link
+                                to={`/product/${row.productId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="View on Storefront"
+                                className="p-1.5 text-[#8e8a82] hover:text-[#c6a15b] transition cursor-pointer"
+                              >
+                                <ExternalLink size={14} />
+                              </Link>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1053,7 +1166,7 @@ export default function AdminInventory() {
               </div>
             </div>
 
-            {!confirmModal.isBulkAll && (
+            {!confirmModal.isBulkAll && !confirmModal.isArchiveAction && (
               <div className="mt-4 p-3.5 border border-white/10 bg-[#11110f] rounded-xl space-y-2 text-xs">
                 <div className="flex justify-between text-[#8e8a82]">
                   <span>Perfume:</span>
@@ -1129,6 +1242,11 @@ export default function AdminInventory() {
                   <>
                     <PackageX size={14} />
                     <span>Confirm Out of Stock</span>
+                  </>
+                ) : confirmModal.isArchiveAction ? (
+                  <>
+                    {confirmModal.targetArchived ? <Archive size={14} /> : <ArchiveRestore size={14} />}
+                    <span>{confirmModal.targetArchived ? "Confirm Archive" : "Confirm Unarchive"}</span>
                   </>
                 ) : (
                   <>

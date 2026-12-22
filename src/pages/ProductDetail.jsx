@@ -145,8 +145,17 @@ export default function ProductDetail() {
         const data = await response.json();
         setProduct(data);
 
-        if (data.variants && data.variants.length > 0) {
-          setSelectedVariant(data.variants[0]);
+        const activeList = (data.variants || []).filter((v) => v.active !== false);
+        if (activeList.length > 0) {
+          const firstInStock = activeList.find((v) => Number(v.stock ?? 0) > 0) || activeList[0];
+          setSelectedVariant(firstInStock);
+          if (
+            new URLSearchParams(window.location.search).get("notify") === "1" &&
+            activeList.every((v) => Number(v.stock ?? 0) <= 0)
+          ) {
+            setNotifySubmitted(false);
+            setNotifyModalOpen(true);
+          }
         }
       } catch (err) {
         if (err.name !== "AbortError") {
@@ -166,7 +175,7 @@ export default function ProductDetail() {
   }, [id]);
 
   const handleAddToCart = () => {
-    if (!product || !selectedVariant) return;
+    if (!product || !selectedVariant || Number(selectedVariant.stock ?? 0) <= 0) return;
 
     addToCart(product, selectedVariant, quantity);
     setAdded(true);
@@ -174,7 +183,7 @@ export default function ProductDetail() {
   };
 
   const handleBuyNow = () => {
-    if (!product || !selectedVariant) return;
+    if (!product || !selectedVariant || Number(selectedVariant.stock ?? 0) <= 0) return;
 
     addToCart(product, selectedVariant, quantity);
     navigate("/checkout");
@@ -198,10 +207,14 @@ export default function ProductDetail() {
         }),
       });
 
+      const resData = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error("Failed to register notification request");
+        throw new Error(resData.message || "Failed to register notification request");
       }
 
+      if (resData.alreadySubscribed) {
+        showToast(resData.message, "info");
+      }
       setNotifySubmitted(true);
       setNotifyContact("");
     } catch (err) {
@@ -290,9 +303,15 @@ export default function ProductDetail() {
     );
   }
 
+  const activeVariants = (product.variants || []).filter((v) => v.active !== false);
+  const allSoldOut =
+    activeVariants.length > 0
+      ? activeVariants.every((v) => Number(v.stock ?? 0) <= 0)
+      : true;
+
   const isSoldOut = selectedVariant
     ? Number(selectedVariant.stock ?? 0) <= 0
-    : false;
+    : true;
 
   const currentPrice = selectedVariant
     ? Number(selectedVariant.price)
@@ -436,11 +455,22 @@ export default function ProductDetail() {
                 aspectRatio="aspect-[4/5]"
                 paddingClassName="p-[15px]"
                 containerClassName="rounded-2xl shadow-xl"
+                hoverZoom={!allSoldOut}
+                imageClassName={allSoldOut ? "opacity-100 saturate-[0.88] contrast-[1.03]" : ""}
               >
-                {isSoldOut && (
-                  <div className="rounded-2xl absolute right-4 top-4 z-10 border border-white/20 bg-[#141412]/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-[#c5c1b9] shadow-lg backdrop-blur-md">
-                    Sold Out
-                  </div>
+                {allSoldOut && (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-[5] rounded-2xl bg-[radial-gradient(circle_at_center,rgba(14,14,12,0.03)_36%,rgba(10,10,9,0.34)_100%)]"
+                    >
+                      <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-[#0b0b09]/25 via-transparent to-[#0b0b09]/15" />
+                    </div>
+                    <div className="pointer-events-none absolute left-3.5 top-3.5 sm:left-4 sm:top-4 z-10 inline-flex items-center gap-2 rounded-full border border-[#c6a15b]/55 bg-[#10100e]/88 px-3.5 py-1.5 text-[11px] sm:text-[12px] leading-none font-bold uppercase tracking-[0.2em] text-[#f4efe6] shadow-[0_2px_12px_rgba(198,161,91,0.14)] backdrop-blur-md">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d8c08a]" />
+                      <span>Sold Out</span>
+                    </div>
+                  </>
                 )}
               </ProductImage>
             </div>
@@ -553,7 +583,7 @@ export default function ProductDetail() {
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {product.variants.map((variant) => {
+                    {activeVariants.map((variant) => {
                       const isSelected =
                         selectedVariant?.id === variant.id;
 
@@ -564,14 +594,21 @@ export default function ProductDetail() {
                         <button
                           key={variant.id}
                           type="button"
-                          onClick={() => setSelectedVariant(variant)}
-                          className={`rounded-2xl relative flex cursor-pointer flex-col items-center justify-center border px-2 py-1.5 transition sm:px-2.5 sm:py-2 ${
-                            isSelected
-                              ? "border-[#c6a15b] bg-[#c6a15b]/15 text-[#f4efe6] shadow-[0_0_8px_rgba(198,161,91,0.2)]"
-                              : "border-white/15 bg-[#171715] text-[#c5c1b9] hover:border-[#c6a15b]/60"
+                          disabled={variantSoldOut}
+                          onClick={() => {
+                            if (!variantSoldOut) {
+                              setSelectedVariant(variant);
+                            }
+                          }}
+                          className={`rounded-2xl relative flex flex-col items-center justify-center border px-2 py-1.5 transition sm:px-2.5 sm:py-2 ${
+                            variantSoldOut
+                              ? "border-white/10 bg-[#141412] text-[#7a756c] opacity-45 cursor-not-allowed"
+                              : isSelected
+                              ? "border-[#c6a15b] bg-[#c6a15b]/15 text-[#f4efe6] shadow-[0_0_8px_rgba(198,161,91,0.2)] cursor-pointer"
+                              : "border-white/15 bg-[#171715] text-[#c5c1b9] hover:border-[#c6a15b]/60 cursor-pointer"
                           }`}
                         >
-                          <span className="text-xs font-semibold tracking-wider sm:text-[13px]">
+                          <span className={`text-xs font-semibold tracking-wider sm:text-[13px] ${variantSoldOut ? "line-through" : ""}`}>
                             {variant.size_ml} ml
                           </span>
 

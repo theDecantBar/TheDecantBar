@@ -10,6 +10,8 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  archiveProduct,
+  unarchiveProduct,
   getAdminReviews,
   updateVariantStock,
   bulkUpdateAllStock,
@@ -51,6 +53,8 @@ router.get("/notes", getCustomFragranceNotes);
 // Fragrance Products & Decant Variants CRUD
 router.get("/products", getAdminProducts);
 router.post("/products", createProduct);
+router.put("/products/:id/archive", archiveProduct);
+router.put("/products/:id/unarchive", unarchiveProduct);
 router.put("/products/:id", updateProduct);
 router.delete("/products/:id", deleteProduct);
 

@@ -47,7 +47,8 @@ export const getProducts = async (req, res) => {
     const conditions = [];
     const values = [];
 
-    // Storefront only displays perfumes with valid image URLs
+    // Storefront only displays active (non-archived) perfumes with valid image URLs
+    conditions.push("COALESCE(p.is_archived, false) = false");
     conditions.push("p.image_url IS NOT NULL AND TRIM(p.image_url) != ''");
 
     // Search query by product name, brand, or category
@@ -294,6 +295,7 @@ export const getProductById = async (req, res) => {
         ON p.id = pv.product_id
 
       WHERE p.id = $1
+        AND COALESCE(p.is_archived, false) = false
 
       GROUP BY p.id
       `,
@@ -365,6 +367,23 @@ export const requestStockNotification = async (req, res) => {
       if (vRes.rows.length > 0) {
         sizeMl = vRes.rows[0].size_ml;
       }
+    }
+
+    const existingRes = await pool.query(
+      `SELECT id FROM stock_notifications
+       WHERE LOWER(contact_info) = LOWER($1)
+         AND product_id IS NOT DISTINCT FROM $2
+         AND variant_id IS NOT DISTINCT FROM $3
+       LIMIT 1`,
+      [cleanContactInfo, parsedProductId, parsedVariantId]
+    );
+
+    if (existingRes.rows.length > 0) {
+      return res.status(200).json({
+        alreadySubscribed: true,
+        message: "You're already on the restock alert list for this decant.",
+        notification: existingRes.rows[0],
+      });
     }
 
     const result = await pool.query(
