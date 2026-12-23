@@ -23,6 +23,7 @@ import {
   calculateDiscount,
   calculateOrderTotal,
 } from "../utils/shipping";
+import { formatVariantLabel } from "../utils/variantUtils";
 
 export default function Cart() {
   const {
@@ -171,7 +172,7 @@ export default function Cart() {
                       {item.name}
                     </Link>
                     <p className="mt-1 text-xs text-[#8e8a82]">
-                      Size: <span className="text-[#f4efe6] font-medium">{item.size_ml}ml Decant</span>
+                      Variant: <span className="text-[#f4efe6] font-medium">{formatVariantLabel(item.size_ml, item.variant_type)}</span>
                     </p>
 
                     {/* Low Stock Urgency Alert */}

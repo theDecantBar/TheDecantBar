@@ -28,6 +28,7 @@ import { getPerfumeProfile } from "../data/perfumeNotes";
 import MainAccords from "../components/product/MainAccords";
 import WhenToWear from "../components/product/WhenToWear";
 import PerfumePyramid from "../components/product/PerfumePyramid";
+import { formatVariantLabel, normalizeVariantType } from "../utils/variantUtils";
 import ProductImage from "../components/common/ProductImage";
 import ProductReviews from "../components/product/ProductReviews";
 
@@ -561,34 +562,41 @@ export default function ProductDetail() {
                 {selectedVariant && (
                   <span className="rounded-full border border-[#c6a15b]/30 bg-[#c6a15b]/10 px-2.5 py-0.5 text-right text-[11px] font-medium text-[#c6a15b] sm:text-xs">
                     {quantity > 1 ? `${quantity} × ` : ""}
-                    {selectedVariant.size_ml}ml Decant Atomizer
+                    {formatVariantLabel(selectedVariant.size_ml, selectedVariant.variant_type)}
                   </span>
                 )}
               </div>
 
-              {/* Decant Size Selector */}
+              {/* Variant Selector */}
               {product.variants && product.variants.length > 0 && (
                 <div className="mt-3">
                   <div className="mb-1.5 flex items-center justify-between">
                     <span className="text-[11px] font-medium uppercase tracking-wider text-[#f4efe6] sm:text-xs">
-                      Select Decant Size
+                      Select Size / Edition
                     </span>
 
                     {selectedVariant &&
-                      SPRAY_ESTIMATES[selectedVariant.size_ml] && (
+                      normalizeVariantType(selectedVariant.variant_type) !== "full_bottle" &&
+                      SPRAY_ESTIMATES[Number(selectedVariant.size_ml)] && (
                         <span className="text-[11px] text-[#c6a15b]">
-                          {SPRAY_ESTIMATES[selectedVariant.size_ml]}
+                          {SPRAY_ESTIMATES[Number(selectedVariant.size_ml)]}
                         </span>
                       )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {activeVariants.map((variant) => {
                       const isSelected =
                         selectedVariant?.id === variant.id;
 
                       const variantSoldOut =
                         Number(variant.stock ?? 0) <= 0;
+
+                      const variantLabel = formatVariantLabel(
+                        variant.size_ml,
+                        variant.variant_type,
+                        { uppercase: true }
+                      );
 
                       return (
                         <button
@@ -600,7 +608,7 @@ export default function ProductDetail() {
                               setSelectedVariant(variant);
                             }
                           }}
-                          className={`rounded-2xl relative flex flex-col items-center justify-center border px-2 py-1.5 transition sm:px-2.5 sm:py-2 ${
+                          className={`rounded-2xl relative flex flex-col items-center justify-center border px-2.5 py-2 text-center transition ${
                             variantSoldOut
                               ? "border-white/10 bg-[#141412] text-[#7a756c] opacity-45 cursor-not-allowed"
                               : isSelected
@@ -608,8 +616,8 @@ export default function ProductDetail() {
                               : "border-white/15 bg-[#171715] text-[#c5c1b9] hover:border-[#c6a15b]/60 cursor-pointer"
                           }`}
                         >
-                          <span className={`text-xs font-semibold tracking-wider sm:text-[13px] ${variantSoldOut ? "line-through" : ""}`}>
-                            {variant.size_ml} ml
+                          <span className={`text-[10px] sm:text-[11px] font-semibold tracking-wider leading-tight ${variantSoldOut ? "line-through" : ""}`}>
+                            {variantLabel}
                           </span>
 
                           <span className="mt-0.5 text-[11px] sm:text-xs">
@@ -629,7 +637,7 @@ export default function ProductDetail() {
                   </div>
 
                   <p className="mt-1.5 text-[10px] text-[#8e8a82]">
-                    *High-grade fine-mist atomizers deliver approx. 15 sprays per 1ml.
+                    *Official samples and full bottles are factory-sealed originals; decants use fine-mist glass atomizers.
                   </p>
                 </div>
               )}
@@ -641,8 +649,10 @@ export default function ProductDetail() {
                     <div className="flex items-center gap-2 text-[#e6d6c2]">
                       <XCircle size={14} className="shrink-0 text-[#d49a6a]" />
                       <span>
-                        This {selectedVariant?.size_ml}ml decant size is
-                        currently <strong>Sold Out</strong>.
+                        {selectedVariant
+                          ? `${formatVariantLabel(selectedVariant.size_ml, selectedVariant.variant_type)} is currently `
+                          : "This fragrance is currently "}
+                        <strong>Sold Out</strong>.
                       </span>
                     </div>
                   </div>
@@ -919,7 +929,7 @@ export default function ProductDetail() {
                 <p className="mt-1 text-xs text-[#c5c1b9]">
                   We'll send you an instant alert the moment{" "}
                   <strong>
-                    {product.name} ({selectedVariant?.size_ml}ml)
+                    {product.name} ({selectedVariant ? formatVariantLabel(selectedVariant.size_ml, selectedVariant.variant_type) : ""})
                   </strong>{" "}
                   is restocked.
                 </p>

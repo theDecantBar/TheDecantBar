@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { useAuth } from "../context/AuthContext";
+import { formatVariantLabel } from "../utils/variantUtils";
 import { openCashfreeCheckout, onlinePaymentsEnabled } from "../services/cashfreeCheckout";
 import { retrySavedPayment, verifyPaymentAndPlaceOrder, fetchMyOrders, updateProfile, changePassword } from "../services/authApi";
 
@@ -477,7 +478,7 @@ export default function Account() {
                                       {item.name}
                                     </p>
                                     <p className="text-[11px] text-[#8e8a82]">
-                                      {item.size_ml}ml Decant × {item.quantity}
+                                      {formatVariantLabel(item.size_ml, item.variant_type)} × {item.quantity}
                                     </p>
                                   </div>
                                 </div>

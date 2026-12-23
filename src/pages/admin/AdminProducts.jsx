@@ -11,6 +11,7 @@ import {
 } from "../../services/adminApi";
 import { getPerfumeProfile, KNOWN_PERFUMES } from "../../data/perfumeNotes";
 import { prepareAccordBars } from "../../utils/accordUtils";
+import { VARIANT_TYPES, normalizeVariantType, formatVariantLabel } from "../../utils/variantUtils";
 import {
   getNoteVisual,
   getAvailableNoteOptions,
@@ -1762,13 +1763,18 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
     return list;
   }, [accordCategory, accordSearch]);
 
-  // Decant Variants
+  // Product Variants (Official Sample, Sample, Travel Spray, Full Bottle)
   const [variants, setVariants] = useState(() => {
-    if (product?.variants && product.variants.length > 0) return product.variants.map((v) => ({ ...v }));
+    if (product?.variants && product.variants.length > 0) {
+      return product.variants.map((v) => ({
+        ...v,
+        variant_type: normalizeVariantType(v.variant_type),
+      }));
+    }
     return [
-      { size_ml: 2, price: 349, stock: 50, active: true },
-      { size_ml: 5, price: 799, stock: 35, active: true },
-      { size_ml: 10, price: 1499, stock: 20, active: true },
+      { variant_type: "sample", size_ml: 2, price: 349, stock: 50, active: true },
+      { variant_type: "sample", size_ml: 5, price: 799, stock: 35, active: true },
+      { variant_type: "travel_spray", size_ml: 10, price: 1499, stock: 20, active: true },
     ];
   });
 
@@ -1840,17 +1846,68 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
   };
 
   const handleVariantChange = (index, field, value) => setVariants((prev) => { const u = [...prev]; u[index] = { ...u[index], [field]: value }; return u; });
-  const handleAddVariant = () => setVariants((prev) => [...prev, { size_ml: 20, price: 2499, stock: 15, active: true }]);
+  const handleAddVariant = () =>
+    setVariants((prev) => {
+      const candidates = [
+        { variant_type: "official_sample", size_ml: 1.7, price: 650, stock: 10, active: true },
+        { variant_type: "travel_spray", size_ml: 10, price: 1499, stock: 15, active: true },
+        { variant_type: "full_bottle", size_ml: 100, price: 9999, stock: 5, active: true },
+        { variant_type: "sample", size_ml: 30, price: 2999, stock: 10, active: true },
+        { variant_type: "sample", size_ml: 20, price: 2499, stock: 15, active: true },
+      ];
+      const exists = (c) =>
+        prev.some(
+          (v) =>
+            normalizeVariantType(v.variant_type) === c.variant_type &&
+            Number(v.size_ml) === Number(c.size_ml)
+        );
+      const next = candidates.find((c) => !exists(c)) || {
+        variant_type: "sample",
+        size_ml: "",
+        price: "",
+        stock: 10,
+        active: true,
+      };
+      return [...prev, next];
+    });
   const handleRemoveVariant = (index) => setVariants((prev) => prev.filter((_, idx) => idx !== index));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) { alert("Perfume name is required."); return; }
+
+    // Validate unique (variant_type, size_ml) pairs and positive numbers before saving
+    const seen = new Set();
+    const cleanedVariants = [];
+    for (const v of variants) {
+      const variantType = normalizeVariantType(v.variant_type);
+      const sizeMl = Number(v.size_ml);
+      const price = Number(v.price);
+      if (!Number.isFinite(sizeMl) || sizeMl <= 0 || !Number.isFinite(price) || price <= 0) {
+        alert("Each variant must have a positive size (ml) and price (₹).");
+        return;
+      }
+      const key = `${variantType}:${sizeMl.toFixed(2)}`;
+      if (seen.has(key)) {
+        alert(`Duplicate variant: ${formatVariantLabel(sizeMl, variantType)} appears more than once. Please use a different size or variant type.`);
+        return;
+      }
+      seen.add(key);
+      cleanedVariants.push({
+        ...v,
+        variant_type: variantType,
+        size_ml: sizeMl,
+        price,
+        stock: Math.max(0, Math.floor(Number(v.stock ?? 0))),
+        active: v.active !== false,
+      });
+    }
+
     setSaving(true);
     const cleanAccords = normalizeAccords(accords).filter((a) => a.name && a.name.trim());
     await onSave({
       ...formData,
-      variants,
+      variants: cleanedVariants,
       topNotes: Array.isArray(topNotes) ? topNotes.filter(Boolean) : [],
       middleNotes: Array.isArray(middleNotes) ? middleNotes.filter(Boolean) : [],
       baseNotes: Array.isArray(baseNotes) ? baseNotes.filter(Boolean) : [],
@@ -2374,34 +2431,48 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
             <WhenToWearSliders values={whenToWear} onChange={setWhenToWear} />
           </CollapsibleSection>
 
-          {/* ── SECTION F: Decant Sizes ── */}
+          {/* ── SECTION F: Decant Sizes & Pricing ── */}
           <CollapsibleSection
             title="F. Decant Sizes & Pricing (₹)"
-            subtitle="Atomizer sizes, prices, and stock levels"
-            badge={`${variants.length} size${variants.length !== 1 ? "s" : ""}`}
+            subtitle="Official samples, decants, travel sprays, and full bottles"
+            badge={`${variants.length} variant${variants.length !== 1 ? "s" : ""}`}
             isOpen={sectionsOpen.variants}
             onToggle={() => toggleSection("variants")}
           >
             <div className="space-y-2">
               {variants.map((v, idx) => (
-                <div key={idx} className="flex items-center gap-3 bg-[#171715] p-2.5 border border-white/5 rounded-xl">
+                <div key={idx} className="flex flex-wrap items-center gap-3 bg-[#171715] p-2.5 border border-white/5 rounded-xl">
+                  <div className="w-36 sm:w-40">
+                    <label className="block text-[10px] text-[#8e8a82]">Variant Type</label>
+                    <select
+                      value={normalizeVariantType(v.variant_type)}
+                      onChange={(e) => handleVariantChange(idx, "variant_type", e.target.value)}
+                      className="w-full rounded-lg bg-[#11110f] border border-white/15 px-2.5 py-1.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none cursor-pointer"
+                    >
+                      {VARIANT_TYPES.map((vt) => (
+                        <option key={vt.value} value={vt.value}>
+                          {vt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div className="w-20">
                     <label className="block text-[10px] text-[#8e8a82]">Size (ml)</label>
-                    <input type="number" required value={v.size_ml} onChange={(e) => handleVariantChange(idx, "size_ml", e.target.value)} className="w-full rounded-lg bg-[#11110f] border border-white/15 px-2.5 py-1.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none" />
+                    <input type="number" step="any" min="0.1" required value={v.size_ml} onChange={(e) => handleVariantChange(idx, "size_ml", e.target.value)} className="w-full rounded-lg bg-[#11110f] border border-white/15 px-2.5 py-1.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none" />
                   </div>
                   <div className="w-24">
                     <label className="block text-[10px] text-[#8e8a82]">Price (₹)</label>
-                    <input type="number" required value={v.price} onChange={(e) => handleVariantChange(idx, "price", e.target.value)} className="w-full rounded-lg bg-[#11110f] border border-white/15 px-2.5 py-1.5 text-xs text-[#c6a15b] font-semibold focus:border-[#c6a15b] focus:outline-none" />
+                    <input type="number" min="1" required value={v.price} onChange={(e) => handleVariantChange(idx, "price", e.target.value)} className="w-full rounded-lg bg-[#11110f] border border-white/15 px-2.5 py-1.5 text-xs text-[#c6a15b] font-semibold focus:border-[#c6a15b] focus:outline-none" />
                   </div>
-                  <div className="w-24">
+                  <div className="w-20">
                     <label className="block text-[10px] text-[#8e8a82]">Stock</label>
-                    <input type="number" value={v.stock ?? 0} onChange={(e) => handleVariantChange(idx, "stock", e.target.value)} className="w-full rounded-lg bg-[#11110f] border border-white/15 px-2.5 py-1.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none" />
+                    <input type="number" min="0" value={v.stock ?? 0} onChange={(e) => handleVariantChange(idx, "stock", e.target.value)} className="w-full rounded-lg bg-[#11110f] border border-white/15 px-2.5 py-1.5 text-xs text-[#f4efe6] focus:border-[#c6a15b] focus:outline-none" />
                   </div>
                   <div className="flex items-center gap-1.5 mt-3">
-                    <input type="checkbox" id={`active-${idx}`} checked={v.active} onChange={(e) => handleVariantChange(idx, "active", e.target.checked)} className="accent-[#c6a15b] cursor-pointer" />
+                    <input type="checkbox" id={`active-${idx}`} checked={v.active !== false} onChange={(e) => handleVariantChange(idx, "active", e.target.checked)} className="accent-[#c6a15b] cursor-pointer" />
                     <label htmlFor={`active-${idx}`} className="text-[11px] text-[#8e8a82] cursor-pointer">Active</label>
                   </div>
-                  <button type="button" onClick={() => handleRemoveVariant(idx)} className="ml-auto text-[#8e8a82] hover:text-[#d8c08a] p-1 cursor-pointer"><Trash2 size={14} /></button>
+                  <button type="button" onClick={() => handleRemoveVariant(idx)} title="Delete variant" className="ml-auto text-[#8e8a82] hover:text-red-400 p-1 cursor-pointer"><Trash2 size={14} /></button>
                 </div>
               ))}
             </div>

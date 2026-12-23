@@ -177,7 +177,7 @@ test("checkout saves server-priced basket, creates Cashfree Sandbox session, pre
   assert.equal(res.data.amount, 60000);
   assert.equal(res.data.environment, "sandbox");
   assert.equal(res.data.paymentSessionId, "session_sandbox_123");
-  assert.deepEqual(savedItem.slice(1, 7), [3, 9, "Test scent", 5, 600, 1]);
+  assert.deepEqual(savedItem.slice(1, 8), [3, 9, "Test scent", 5, "sample", 600, 1]);
 
   // Rapid duplicate request reuses existing order & session without calling Cashfree create again
   await createCashfreeOrder(req, res);

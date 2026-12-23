@@ -251,6 +251,18 @@ export default function SearchModal({ isOpen, onClose }) {
     [navigate, onClose, saveRecentSearch]
   );
 
+  // Navigate directly to the main Shop / All Collections page (never uses activeIndex)
+  const handleViewAllInShop = useCallback(
+    (e) => {
+      e?.preventDefault();
+      e?.stopPropagation();
+      setActiveIndex(-1);
+      onClose();
+      navigate("/products");
+    },
+    [navigate, onClose]
+  );
+
   const handleSubmitSearch = useCallback(
     (e) => {
       e?.preventDefault();
@@ -336,7 +348,8 @@ export default function SearchModal({ isOpen, onClose }) {
 
             <input
               ref={inputRef}
-              type="search"
+              type="text"
+              role="searchbox"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -465,7 +478,10 @@ export default function SearchModal({ isOpen, onClose }) {
                   <span>Press Enter to select</span>
                 </div>
 
-                <div className="divide-y divide-white/5">
+                <div
+                  onMouseLeave={() => setActiveIndex(-1)}
+                  className="divide-y divide-white/5"
+                >
                   {filteredProducts.map((product, idx) => {
                     const isSelected = activeIndex === idx;
                     const startingPrice =
@@ -572,7 +588,7 @@ export default function SearchModal({ isOpen, onClose }) {
               </span>
               <button
                 type="button"
-                onClick={handleSubmitSearch}
+                onClick={handleViewAllInShop}
                 className="flex items-center gap-1.5 text-xs font-semibold text-[#c6a15b] hover:text-[#d8c08a] transition cursor-pointer"
               >
                 <span>View all in Shop</span>

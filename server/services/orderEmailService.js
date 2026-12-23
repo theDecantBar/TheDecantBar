@@ -2,6 +2,7 @@ import pool from "../config/db.js";
 import { sendEmail } from "./emailService.js";
 import { getPrimaryAdminEmail } from "../config/adminConfig.js";
 import { getCourierTrackingUrl } from "./orderLifecycleService.js";
+import { formatVariantLabel } from "../utils/variantUtils.js";
 
 const SUPPORT_EMAIL =
   process.env.SUPPORT_EMAIL ||
@@ -123,7 +124,7 @@ function buildItemsTableHtml(items = []) {
   return (items || [])
     .map((item) => {
       const name = escapeHtml(item.product_name || item.name || "Luxury Fragrance");
-      const size = escapeHtml(String(item.size_ml || 5));
+      const variantText = escapeHtml(formatVariantLabel(item.size_ml || 5, item.variant_type));
       const qty = parseInt(item.quantity, 10) || 1;
       const unitPrice = formatPrice(item.price);
       const lineTotal = formatPrice((Number(item.price) || 0) * qty);
@@ -133,7 +134,7 @@ function buildItemsTableHtml(items = []) {
           <td style="padding: 14px 12px; border-bottom: 1px solid #262522; color: #f4efe6; font-family: Georgia, serif; font-size: 14px;">
             <strong style="color: #f4efe6; font-weight: 500;">${name}</strong>
             <div style="color: #8e8a82; font-size: 11px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin-top: 3px;">
-              ${size}ml Glass Spray Atomizer
+              ${variantText}
             </div>
           </td>
           <td style="padding: 14px 8px; border-bottom: 1px solid #262522; text-align: center; color: #c5c1b9; font-size: 13px;">
@@ -389,7 +390,7 @@ export function generateCustomerOrderEmailText({ order, items }) {
   const itemsList = (items || [])
     .map(
       (item) =>
-        `- ${item.product_name || item.name} (${item.size_ml}ml) x ${item.quantity} = ₹${
+        `- ${item.product_name || item.name} (${formatVariantLabel(item.size_ml, item.variant_type)}) x ${item.quantity} = ₹${
           (Number(item.price) || 0) * (parseInt(item.quantity, 10) || 1)
         }`
     )
@@ -455,13 +456,13 @@ export function generateOwnerOrderAlertHtml({ order, items }) {
   const itemsRows = (items || [])
     .map((item) => {
       const name = escapeHtml(item.product_name || item.name || "");
-      const size = escapeHtml(String(item.size_ml || 5));
+      const variantText = escapeHtml(formatVariantLabel(item.size_ml || 5, item.variant_type));
       const qty = parseInt(item.quantity, 10) || 1;
       const total = formatPrice((Number(item.price) || 0) * qty);
       return `
         <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
           <td style="padding: 10px 8px; color: #f4efe6;">${name}</td>
-          <td style="padding: 10px 8px; color: #c6a15b; text-align: center;">${size}ml</td>
+          <td style="padding: 10px 8px; color: #c6a15b; text-align: center;">${variantText}</td>
           <td style="padding: 10px 8px; color: #f4efe6; text-align: center;">${qty}</td>
           <td style="padding: 10px 8px; color: #f4efe6; text-align: right;">${total}</td>
         </tr>

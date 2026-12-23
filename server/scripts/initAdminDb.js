@@ -127,11 +127,76 @@ export async function ensureAdminSchema() {
       CREATE INDEX IF NOT EXISTS idx_order_items_holds ON order_items(variant_id) WHERE variant_id IS NOT NULL;
     `);
 
-    // 3. Ensure stock on product_variants & product-level archive columns on products
+    // 3. Ensure stock, variant_type, decimal size_ml on product_variants & order_items
     await pool.query(`
       ALTER TABLE product_variants 
       ADD COLUMN IF NOT EXISTS stock INTEGER DEFAULT 50,
-      ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT true;
+      ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT true,
+      ADD COLUMN IF NOT EXISTS variant_type VARCHAR(30) NOT NULL DEFAULT 'sample';
+    `);
+
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'product_variants'
+            AND column_name = 'size_ml'
+            AND data_type IN ('integer', 'smallint', 'bigint')
+        ) THEN
+          ALTER TABLE public.product_variants
+            ALTER COLUMN size_ml TYPE NUMERIC(6,2) USING size_ml::numeric(6,2);
+        END IF;
+
+        IF NOT EXISTS (
+          SELECT 1
+          FROM pg_constraint
+          WHERE conname = 'product_variants_variant_type_check'
+            AND conrelid = 'public.product_variants'::regclass
+        ) THEN
+          ALTER TABLE public.product_variants
+            ADD CONSTRAINT product_variants_variant_type_check
+            CHECK (variant_type IN ('official_sample', 'sample', 'travel_spray', 'full_bottle'));
+        END IF;
+
+        ALTER TABLE public.product_variants
+          DROP CONSTRAINT IF EXISTS product_variants_product_id_size_ml_key;
+
+        IF NOT EXISTS (
+          SELECT 1
+          FROM pg_constraint
+          WHERE conname = 'product_variants_product_id_type_size_key'
+            AND conrelid = 'public.product_variants'::regclass
+        ) THEN
+          ALTER TABLE public.product_variants
+            ADD CONSTRAINT product_variants_product_id_type_size_key
+            UNIQUE (product_id, variant_type, size_ml);
+        END IF;
+      END $$;
+    `);
+
+    await pool.query(`
+      ALTER TABLE order_items
+      ADD COLUMN IF NOT EXISTS variant_type VARCHAR(30) DEFAULT 'sample';
+    `);
+
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'order_items'
+            AND column_name = 'size_ml'
+            AND data_type IN ('integer', 'smallint', 'bigint')
+        ) THEN
+          ALTER TABLE public.order_items
+            ALTER COLUMN size_ml TYPE NUMERIC(6,2) USING size_ml::numeric(6,2);
+        END IF;
+      END $$;
     `);
 
     await pool.query(`

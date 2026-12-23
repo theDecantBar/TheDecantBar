@@ -198,11 +198,20 @@ export const getProducts = async (req, res) => {
             json_build_object(
               'id', pv.id,
               'size_ml', pv.size_ml,
+              'variant_type', COALESCE(pv.variant_type, 'sample'),
               'price', pv.price,
               'stock', pv.stock,
               'active', pv.active
             )
-            ORDER BY pv.size_ml
+            ORDER BY
+              CASE COALESCE(pv.variant_type, 'sample')
+                WHEN 'official_sample' THEN 1
+                WHEN 'sample' THEN 2
+                WHEN 'travel_spray' THEN 3
+                WHEN 'full_bottle' THEN 4
+                ELSE 5
+              END,
+              pv.size_ml
           ) FILTER (WHERE pv.id IS NOT NULL),
           '[]'::json
         ) AS variants
@@ -280,11 +289,20 @@ export const getProductById = async (req, res) => {
             json_build_object(
               'id', pv.id,
               'size_ml', pv.size_ml,
+              'variant_type', COALESCE(pv.variant_type, 'sample'),
               'price', pv.price,
               'stock', pv.stock,
               'active', pv.active
             )
-            ORDER BY pv.size_ml
+            ORDER BY
+              CASE COALESCE(pv.variant_type, 'sample')
+                WHEN 'official_sample' THEN 1
+                WHEN 'sample' THEN 2
+                WHEN 'travel_spray' THEN 3
+                WHEN 'full_bottle' THEN 4
+                ELSE 5
+              END,
+              pv.size_ml
           ) FILTER (WHERE pv.id IS NOT NULL),
           '[]'::json
         ) AS variants

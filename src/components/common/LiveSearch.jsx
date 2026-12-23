@@ -108,6 +108,19 @@ export default function LiveSearch() {
     [navigate]
   );
 
+  // Navigate directly to the main Shop / All Collections page (never uses activeIndex)
+  const handleViewAllInShop = useCallback(
+    (e) => {
+      e?.preventDefault();
+      e?.stopPropagation();
+      setIsOpen(false);
+      setActiveIndex(-1);
+      inputRef.current?.blur();
+      navigate("/products");
+    },
+    [navigate]
+  );
+
   // Submit full search to /products page
   const handleSubmit = useCallback(
     (e) => {
@@ -184,7 +197,8 @@ export default function LiveSearch() {
 
         <input
           ref={inputRef}
-          type="search"
+          type="text"
+          role="searchbox"
           value={query}
           onChange={(e) => {
             const nextValue = e.target.value;
@@ -267,6 +281,7 @@ export default function LiveSearch() {
 
                 <div
                   ref={resultsListRef}
+                  onMouseLeave={() => setActiveIndex(-1)}
                   className="max-h-[360px] overflow-y-auto overscroll-contain divide-y divide-white/5 [scrollbar-width:thin] rounded-xl"
                 >
                   {results.map((product, idx) => {
@@ -358,7 +373,7 @@ export default function LiveSearch() {
                   </span>
                   <button
                     type="button"
-                    onClick={handleSubmit}
+                    onClick={handleViewAllInShop}
                     className="flex items-center gap-1 text-[11px] font-semibold text-[#c6a15b] hover:text-[#d8c08a] transition cursor-pointer"
                   >
                     <span>View all in Shop</span>

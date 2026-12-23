@@ -26,6 +26,7 @@ import { lookupIndianPincode } from "../services/pincodeLookup";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useOffers } from "../context/OffersContext";
+import { formatVariantLabel } from "../utils/variantUtils";
 import {
   createCashfreeOrderApi,
   verifyPaymentAndPlaceOrder,
@@ -511,6 +512,7 @@ export default function Checkout() {
       variantId: item.variantId,
       name: item.name,
       size_ml: item.size_ml,
+      variant_type: item.variant_type,
       price: item.price,
       quantity: item.quantity,
       image_url: item.image_url,
@@ -1329,7 +1331,7 @@ export default function Checkout() {
                         {item.name}
                       </p>
                       <p className="text-[11px] text-[#8e8a82]">
-                        {item.size_ml}ml Decant × {item.quantity}
+                        {formatVariantLabel(item.size_ml, item.variant_type)} × {item.quantity}
                       </p>
                     </div>
                   </div>

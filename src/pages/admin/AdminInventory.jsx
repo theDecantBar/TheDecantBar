@@ -21,6 +21,7 @@ import {
   Droplets,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { formatVariantLabel, getVariantTypeLabel, normalizeVariantType } from "../../utils/variantUtils";
 import {
   fetchAdminProducts,
   updateAdminVariantStock,
@@ -142,6 +143,7 @@ export default function AdminInventory() {
           archivedAt: p.archived_at || null,
           variantId: v.id,
           sizeMl: v.size_ml,
+          variantType: normalizeVariantType(v.variant_type),
           price: Number(v.price) || 0,
           stock: Number(v.stock) || 0,
           active: v.active !== false,
@@ -187,7 +189,8 @@ export default function AdminInventory() {
       const matchesSearch =
         row.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         row.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        `${row.sizeMl}ml`.toLowerCase().includes(searchQuery.toLowerCase());
+        `${row.sizeMl}ml`.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        getVariantTypeLabel(row.variantType).toLowerCase().includes(searchQuery.toLowerCase());
 
       if (!matchesSearch) return false;
 
@@ -975,10 +978,10 @@ export default function AdminInventory() {
                         </div>
                       </td>
 
-                      {/* Decant Size */}
+                      {/* Variant Size & Type */}
                       <td className="py-3.5 px-4">
-                        <span className="font-mono font-medium text-[#f4efe6] bg-white/5 px-2 py-1 rounded-lg">
-                          {row.sizeMl} ml
+                        <span className="font-mono font-medium text-[#f4efe6] bg-white/5 px-2 py-1 rounded-lg whitespace-nowrap">
+                          {formatVariantLabel(row.sizeMl, row.variantType)}
                         </span>
                       </td>
 

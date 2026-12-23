@@ -11,6 +11,7 @@ import {
 import crypto from "node:crypto";
 import { blockDisabledOnlinePayments } from "../config/paymentAvailability.js";
 import { getOffersConfig } from "../services/offersService.js";
+import { formatVariantLabel, normalizeVariantType } from "../utils/variantUtils.js";
 import {
   getCashfreeConfig,
   createCashfreeOrder as createCashfreeGatewayOrder,
@@ -78,7 +79,7 @@ async function validateAndCalculateCart(client, items) {
 
     if (item.variantId) {
       const vRes = await client.query(
-        `SELECT pv.id, pv.product_id, pv.size_ml, pv.price, pv.stock,
+        `SELECT pv.id, pv.product_id, pv.size_ml, COALESCE(pv.variant_type, 'sample') AS variant_type, pv.price, pv.stock,
                 p.name AS product_name, p.image_url
          FROM product_variants pv
          JOIN products p ON pv.product_id = p.id
@@ -91,13 +92,24 @@ async function validateAndCalculateCart(client, items) {
     }
 
     if (!variantRow && (item.productId || item.id) && item.size_ml) {
+      const vType = item.variant_type ? normalizeVariantType(item.variant_type) : null;
       const vRes = await client.query(
-        `SELECT pv.id, pv.product_id, pv.size_ml, pv.price, pv.stock,
-                p.name AS product_name, p.image_url
-         FROM product_variants pv
-         JOIN products p ON pv.product_id = p.id
-         WHERE pv.product_id = $1 AND pv.size_ml = $2 AND pv.active IS NOT FALSE AND COALESCE(p.is_archived, false) = false`,
-        [item.productId || item.id, item.size_ml]
+        vType
+          ? `SELECT pv.id, pv.product_id, pv.size_ml, COALESCE(pv.variant_type, 'sample') AS variant_type, pv.price, pv.stock,
+                    p.name AS product_name, p.image_url
+             FROM product_variants pv
+             JOIN products p ON pv.product_id = p.id
+             WHERE pv.product_id = $1 AND pv.size_ml = $2 AND COALESCE(pv.variant_type, 'sample') = $3
+               AND pv.active IS NOT FALSE AND COALESCE(p.is_archived, false) = false`
+          : `SELECT pv.id, pv.product_id, pv.size_ml, COALESCE(pv.variant_type, 'sample') AS variant_type, pv.price, pv.stock,
+                    p.name AS product_name, p.image_url
+             FROM product_variants pv
+             JOIN products p ON pv.product_id = p.id
+             WHERE pv.product_id = $1 AND pv.size_ml = $2
+               AND pv.active IS NOT FALSE AND COALESCE(p.is_archived, false) = false`,
+        vType
+          ? [item.productId || item.id, item.size_ml, vType]
+          : [item.productId || item.id, item.size_ml]
       );
       if (vRes.rows.length > 0) {
         variantRow = vRes.rows[0];
@@ -106,7 +118,7 @@ async function validateAndCalculateCart(client, items) {
 
     if (!variantRow) {
       throw new Error(
-        `Fragrance variant not found for "${item.name || "Selected item"}" (${item.size_ml || ""}ml).`
+        `Fragrance variant not found for "${item.name || "Selected item"}" (${formatVariantLabel(item.size_ml || "", item.variant_type)}).`
       );
     }
 
@@ -131,6 +143,7 @@ async function validateAndCalculateCart(client, items) {
       variantId: variantRow.id,
       name: variantRow.product_name,
       size_ml: variantRow.size_ml,
+      variant_type: normalizeVariantType(variantRow.variant_type),
       price: unitPrice,
       quantity: qty,
       image_url: variantRow.image_url || item.image_url || null,
@@ -145,7 +158,7 @@ async function validateAndCalculateCart(client, items) {
   )) {
     if ((await availableStock(client, item.variantId)) < item.quantity) {
       throw new Error(
-        `Insufficient available stock for ${item.name} (${item.size_ml}ml).`
+        `Insufficient available stock for ${item.name} (${formatVariantLabel(item.size_ml, item.variant_type)}).`
       );
     }
     const current = await client.query(
@@ -363,14 +376,15 @@ export const createCashfreeOrder = async (req, res) => {
 
     for (const item of cart.validatedItems) {
       await client.query(
-        `INSERT INTO order_items (order_id,variant_id,product_id,product_name,size_ml,price,quantity,image_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO order_items (order_id,variant_id,product_id,product_name,size_ml,variant_type,price,quantity,image_url)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [
           order.id,
           item.variantId,
           item.productId,
           item.name,
           item.size_ml,
+          normalizeVariantType(item.variant_type),
           item.price,
           item.quantity,
           item.image_url,
@@ -681,7 +695,7 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
 
     const lines = await client.query(
       `SELECT variant_id AS "variantId", product_id AS "productId", product_name AS name,
-              size_ml, price, quantity, image_url
+              size_ml, COALESCE(variant_type, 'sample') AS variant_type, price, quantity, image_url
        FROM order_items WHERE order_id = $1 ORDER BY variant_id`,
       [order.id]
     );
@@ -1167,6 +1181,7 @@ export const getMyOrders = async (req, res) => {
               'product_id', oi.product_id,
               'name', oi.product_name,
               'size_ml', oi.size_ml,
+              'variant_type', COALESCE(oi.variant_type, 'sample'),
               'price', oi.price,
               'quantity', oi.quantity,
               'image_url', oi.image_url
@@ -1231,6 +1246,7 @@ export const getOrderById = async (req, res) => {
               'product_id', oi.product_id,
               'name', oi.product_name,
               'size_ml', oi.size_ml,
+              'variant_type', COALESCE(oi.variant_type, 'sample'),
               'price', oi.price,
               'quantity', oi.quantity,
               'image_url', oi.image_url

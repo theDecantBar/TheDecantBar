@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import LuxuryToast from "../components/common/LuxuryToast";
 import { useAuth } from "./AuthContext";
+import { formatVariantLabel, normalizeVariantType } from "../utils/variantUtils";
 
 const CartContext = createContext();
 
@@ -83,6 +84,7 @@ const syncCartItemsWithCatalog = (prevItems, catalogProducts) => {
 
     const liveStock = Number(variant.stock ?? 0);
     const livePrice = Number(variant.price);
+    const liveVariantType = normalizeVariantType(variant.variant_type);
     const isSoldOut = liveStock <= 0;
 
     let newQty = item.quantity;
@@ -97,11 +99,15 @@ const syncCartItemsWithCatalog = (prevItems, catalogProducts) => {
       item.maxStock !== liveStock ||
       item.isSoldOut !== isSoldOut ||
       item.quantity !== newQty ||
-      item.price !== livePrice
+      item.price !== livePrice ||
+      item.variant_type !== liveVariantType ||
+      String(item.size_ml) !== String(variant.size_ml)
     ) {
       changed = true;
       return {
         ...item,
+        size_ml: variant.size_ml,
+        variant_type: liveVariantType,
         price: livePrice,
         maxStock: liveStock,
         isSoldOut,
@@ -204,10 +210,12 @@ export function CartProvider({ children }) {
     if (!product || !selectedVariant) return false;
 
     // Issue #4: Default missing stock strictly to 0, never 10
+    const variantType = normalizeVariantType(selectedVariant.variant_type);
+    const variantLabel = formatVariantLabel(selectedVariant.size_ml, variantType);
     const availableStock = Number(selectedVariant.stock ?? 0);
     if (availableStock <= 0) {
       showToast(
-        `"${product.name} (${selectedVariant.size_ml}ml)" is currently sold out. Click 'Notify Me' on the product page to be alerted on restock.`,
+        `"${product.name} (${variantLabel})" is currently sold out. Click 'Notify Me' on the product page to be alerted on restock.`,
         "warning"
       );
       return false;
@@ -225,23 +233,25 @@ export function CartProvider({ children }) {
 
         if (newQty > availableStock) {
           showToast(
-            `Only ${availableStock} bottle(s) of ${product.name} (${selectedVariant.size_ml}ml) available in stock.`,
+            `Only ${availableStock} unit(s) of ${product.name} (${variantLabel}) available in stock.`,
             "warning"
           );
           updated[existingIndex] = {
             ...updated[existingIndex],
             quantity: availableStock,
             maxStock: availableStock,
+            variant_type: variantType,
           };
         } else {
           showToast(
-            `Added ${quantity}x ${product.name} (${selectedVariant.size_ml}ml) to your bag.`,
+            `Added ${quantity}x ${product.name} (${variantLabel}) to your bag.`,
             "success"
           );
           updated[existingIndex] = {
             ...updated[existingIndex],
             quantity: newQty,
             maxStock: availableStock,
+            variant_type: variantType,
           };
         }
         return updated;
@@ -250,7 +260,7 @@ export function CartProvider({ children }) {
       // New item
       const initialQty = Math.min(quantity, availableStock);
       showToast(
-        `Added ${initialQty}x ${product.name} (${selectedVariant.size_ml}ml) to your bag.`,
+        `Added ${initialQty}x ${product.name} (${variantLabel}) to your bag.`,
         "success"
       );
 
@@ -262,6 +272,7 @@ export function CartProvider({ children }) {
         category: product.category || "Fragrance",
         image_url: product.image_url || "",
         size_ml: selectedVariant.size_ml,
+        variant_type: variantType,
         price: Number(selectedVariant.price),
         quantity: initialQty,
         maxStock: availableStock,

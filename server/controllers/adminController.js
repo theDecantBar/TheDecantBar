@@ -18,6 +18,11 @@ import {
   classifyOrderPayment,
 } from "../services/orderEmailService.js";
 import { createCashfreeRefund } from "../services/cashfreeService.js";
+import {
+  isValidVariantType,
+  normalizeVariantType,
+  formatVariantLabel,
+} from "../utils/variantUtils.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -106,6 +111,7 @@ export const getAdminOrders = async (req, res) => {
               'productId', oi.product_id,
               'name', oi.product_name,
               'size_ml', oi.size_ml,
+              'variant_type', COALESCE(oi.variant_type, 'sample'),
               'price', oi.price,
               'quantity', oi.quantity,
               'image_url', oi.image_url
@@ -525,11 +531,20 @@ export const getAdminProducts = async (req, res) => {
             json_build_object(
               'id', pv.id,
               'size_ml', pv.size_ml,
+              'variant_type', COALESCE(pv.variant_type, 'sample'),
               'price', pv.price,
               'stock', pv.stock,
               'active', pv.active
             )
-            ORDER BY pv.size_ml
+            ORDER BY
+              CASE COALESCE(pv.variant_type, 'sample')
+                WHEN 'official_sample' THEN 1
+                WHEN 'sample' THEN 2
+                WHEN 'travel_spray' THEN 3
+                WHEN 'full_bottle' THEN 4
+                ELSE 5
+              END,
+              pv.size_ml
           ) FILTER (WHERE pv.id IS NOT NULL),
           '[]'::json
         ) AS variants
@@ -625,16 +640,24 @@ export const createProduct = async (req, res) => {
     const insertedVariants = [];
     if (Array.isArray(variants) && variants.length > 0) {
       for (const v of variants) {
-        if (!v.size_ml || !v.price) continue;
+        const sizeMl = Number(v.size_ml);
+        const price = Number(v.price);
+        if (!Number.isFinite(sizeMl) || sizeMl <= 0 || !Number.isFinite(price) || price <= 0) continue;
+        if (v.variant_type !== undefined && v.variant_type !== null && v.variant_type !== "" && !isValidVariantType(String(v.variant_type))) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ message: `Invalid variant type: ${v.variant_type}` });
+        }
+        const variantType = normalizeVariantType(v.variant_type);
         const vResult = await client.query(
           `INSERT INTO product_variants 
-            (product_id, size_ml, price, stock, active)
-           VALUES ($1, $2, $3, $4, $5)
+            (product_id, size_ml, variant_type, price, stock, active)
+           VALUES ($1, $2, $3, $4, $5, $6)
            RETURNING *`,
           [
             product.id,
-            Number(v.size_ml),
-            Number(v.price),
+            sizeMl,
+            variantType,
+            price,
             v.stock !== undefined ? Number(v.stock) : 50,
             v.active !== undefined ? Boolean(v.active) : true,
           ]
@@ -758,41 +781,97 @@ export const updateProduct = async (req, res) => {
       return res.status(404).json({ message: "Product not found." });
     }
 
-    // 2. Synchronize variants if provided
+    // 2. Synchronize variants if provided (validate, delete removed FIRST, then update existing & insert new)
     if (Array.isArray(variants)) {
+      const normalizedVariants = [];
+      const seenKeys = new Set();
+
       for (const v of variants) {
-        if (v.id) {
-          // Update existing variant
-          await client.query(
+        if (
+          v.variant_type !== undefined &&
+          v.variant_type !== null &&
+          v.variant_type !== "" &&
+          !isValidVariantType(String(v.variant_type))
+        ) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ message: `Invalid variant type: ${v.variant_type}` });
+        }
+
+        const variantType = normalizeVariantType(v.variant_type);
+        const sizeMl = Number(v.size_ml);
+        const price = Number(v.price);
+        const stock = Number(v.stock ?? 0);
+        const active = v.active !== undefined ? Boolean(v.active) : true;
+        const rawId = v.id !== undefined && v.id !== null && v.id !== "" ? Number(v.id) : null;
+
+        if (rawId !== null && (!Number.isInteger(rawId) || rawId <= 0)) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ message: "Invalid variant ID provided." });
+        }
+
+        if (!Number.isFinite(sizeMl) || sizeMl <= 0 || !Number.isFinite(price) || price <= 0) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ message: "Each variant must have a positive size (ml) and price." });
+        }
+
+        if (!Number.isFinite(stock) || stock < 0) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ message: "Variant stock cannot be negative." });
+        }
+
+        const key = `${variantType}:${sizeMl.toFixed(2)}`;
+        if (seenKeys.has(key)) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({
+            message: `Duplicate variant: ${formatVariantLabel(sizeMl, variantType)} appears more than once. Please use a different size or variant type.`,
+          });
+        }
+        seenKeys.add(key);
+
+        normalizedVariants.push({ id: rawId, variantType, sizeMl, price, stock: Math.floor(stock), active });
+      }
+
+      // Delete removed variants FIRST so re-adding/changing to a freed (variant_type, size_ml) never hits UNIQUE constraint
+      const existingKeptIds = normalizedVariants
+        .filter((v) => v.id !== null)
+        .map((v) => v.id);
+
+      if (existingKeptIds.length > 0) {
+        await client.query(
+          `DELETE FROM product_variants WHERE product_id = $1 AND NOT (id = ANY($2::int[]))`,
+          [id, existingKeptIds]
+        );
+      } else {
+        await client.query(`DELETE FROM product_variants WHERE product_id = $1`, [id]);
+      }
+
+      // Update existing variants (or insert if client supplied an unknown id? No, verify row exists)
+      for (const v of normalizedVariants) {
+        if (v.id !== null) {
+          const upd = await client.query(
             `UPDATE product_variants
              SET 
                size_ml = $1,
-               price = $2,
-               stock = $3,
-               active = $4
-             WHERE id = $5 AND product_id = $6`,
-            [
-              Number(v.size_ml),
-              Number(v.price),
-              Number(v.stock || 0),
-              v.active !== undefined ? Boolean(v.active) : true,
-              v.id,
-              id,
-            ]
+               variant_type = $2,
+               price = $3,
+               stock = $4,
+               active = $5
+             WHERE id = $6 AND product_id = $7
+             RETURNING id`,
+            [v.sizeMl, v.variantType, v.price, v.stock, v.active, v.id, id]
           );
-        } else if (v.size_ml && v.price) {
-          // Insert new variant
+          if (upd.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({
+              message: `Variant ID ${v.id} was not found for this fragrance. Please refresh and try again.`,
+            });
+          }
+        } else {
           await client.query(
             `INSERT INTO product_variants
-              (product_id, size_ml, price, stock, active)
-             VALUES ($1, $2, $3, $4, $5)`,
-            [
-              id,
-              Number(v.size_ml),
-              Number(v.price),
-              Number(v.stock || 0),
-              v.active !== undefined ? Boolean(v.active) : true,
-            ]
+              (product_id, size_ml, variant_type, price, stock, active)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [id, v.sizeMl, v.variantType, v.price, v.stock, v.active]
           );
         }
       }
@@ -818,11 +897,20 @@ export const updateProduct = async (req, res) => {
             json_build_object(
               'id', pv.id,
               'size_ml', pv.size_ml,
+              'variant_type', COALESCE(pv.variant_type, 'sample'),
               'price', pv.price,
               'stock', pv.stock,
               'active', pv.active
             )
-            ORDER BY pv.size_ml
+            ORDER BY
+              CASE COALESCE(pv.variant_type, 'sample')
+                WHEN 'official_sample' THEN 1
+                WHEN 'sample' THEN 2
+                WHEN 'travel_spray' THEN 3
+                WHEN 'full_bottle' THEN 4
+                ELSE 5
+              END,
+              pv.size_ml
           ) FILTER (WHERE pv.id IS NOT NULL),
           '[]'::json
         ) AS variants
@@ -840,7 +928,27 @@ export const updateProduct = async (req, res) => {
     });
   } catch (error) {
     await client.query("ROLLBACK");
-    console.error("Update product error:", error);
+    console.error("Update product error:", {
+      code: error.code,
+      constraint: error.constraint,
+      detail: error.detail,
+      message: error.message,
+    });
+    if (error.code === "23505") {
+      return res.status(409).json({
+        message: "A variant with the same type and size (ml) already exists for this fragrance. Please use a different size or variant type.",
+      });
+    }
+    if (error.code === "23514") {
+      return res.status(400).json({
+        message: "Invalid variant value rejected by database constraints. Please check variant type, size, price, and stock.",
+      });
+    }
+    if (error.code === "22P02") {
+      return res.status(400).json({
+        message: "Invalid numeric value in product or variant fields. Please check your inputs.",
+      });
+    }
     res.status(500).json({ message: "Failed to update fragrance." });
   } finally {
     client.release();
@@ -1039,21 +1147,21 @@ export const updateVariantStock = async (req, res) => {
             const { sendEmail } = await import("../services/emailService.js");
             await sendEmail({
               to: ownerEmail,
-              subject: `🚨 Low Stock Alert: ${productName} (${updatedVariant.size_ml}ml) has only ${cleanStock} bottle(s) left!`,
+              subject: `🚨 Low Stock Alert: ${productName} (${formatVariantLabel(updatedVariant.size_ml, updatedVariant.variant_type)}) has only ${cleanStock} bottle(s) left!`,
               html: `
                 <div style="font-family: Arial, sans-serif; background: #11110f; color: #f4efe6; padding: 24px; border-radius: 8px; border: 1px solid rgba(198,161,91,0.3);">
                   <h2 style="color: #c6a15b; margin-top: 0;">The Decant Bar · Inventory Alert</h2>
                   <p>Attention Owner,</p>
-                  <p>A decant size is running low on inventory and requires restocking:</p>
+                  <p>A fragrance variant is running low on inventory and requires restocking:</p>
                   <div style="background: #171715; border-left: 4px solid #c6a15b; padding: 16px; margin: 16px 0;">
                     <p style="margin: 4px 0;"><strong>Fragrance:</strong> ${productName}</p>
-                    <p style="margin: 4px 0;"><strong>Decant Size:</strong> ${updatedVariant.size_ml}ml</p>
+                    <p style="margin: 4px 0;"><strong>Variant:</strong> ${formatVariantLabel(updatedVariant.size_ml, updatedVariant.variant_type)}</p>
                     <p style="margin: 4px 0;"><strong>Remaining Stock:</strong> <span style="color: ${cleanStock === 0 ? '#ef4444' : '#f59e0b'}; font-weight: bold;">${cleanStock} bottle(s) ${cleanStock === 0 ? '(SOLD OUT)' : ''}</span></p>
                   </div>
                   <p>You can adjust bottle stock directly from your <a href="http://localhost:5173/admin/inventory" style="color: #c6a15b; font-weight: bold;">Inventory Operations Hub</a>.</p>
                 </div>
               `,
-              text: `Low Stock Alert: ${productName} (${updatedVariant.size_ml}ml) has only ${cleanStock} bottle(s) left. Please restock in your inventory hub.`,
+              text: `Low Stock Alert: ${productName} (${formatVariantLabel(updatedVariant.size_ml, updatedVariant.variant_type)}) has only ${cleanStock} bottle(s) left. Please restock in your inventory hub.`,
             });
           }
         } catch (emailErr) {
