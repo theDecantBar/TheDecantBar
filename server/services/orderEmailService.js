@@ -120,11 +120,40 @@ export function classifyOrderPayment(order = {}) {
   };
 }
 
+function formatMlCompact(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return "";
+  return Number.isInteger(num) ? `${num}ml` : `${parseFloat(num.toFixed(2))}ml`;
+}
+
+function getDiscoverySetSummary(item) {
+  const rawSelected = item.selected_products || item.selectedProducts;
+  const list = Array.isArray(rawSelected) ? rawSelected : [];
+  const sizeMl = Number(item.selected_size_ml ?? item.selectedSizeMl ?? list[0]?.size_ml);
+  const sizeText = Number.isFinite(sizeMl) && sizeMl > 0 ? formatMlCompact(sizeMl) : "";
+  const totalVol = Number(item.total_volume_ml ?? item.totalVolumeMl ?? (sizeMl > 0 ? list.length * sizeMl : NaN));
+  const totalVolText = Number.isFinite(totalVol) && totalVol > 0 ? formatMlCompact(totalVol) : "";
+  const entries = list.map((p, idx) => {
+    const pName = typeof p === "string" ? p : p.name || "Fragrance";
+    const pSize = typeof p === "object" && p?.size_ml ? formatMlCompact(p.size_ml) : sizeText;
+    return `${idx + 1}. ${pName}${pSize ? ` – ${pSize}` : ""}`;
+  });
+  return { count: list.length || item.size_ml || 0, sizeText, totalVolText, entries };
+}
+
 function buildItemsTableHtml(items = []) {
   return (items || [])
     .map((item) => {
       const name = escapeHtml(item.product_name || item.name || "Luxury Fragrance");
-      const variantText = escapeHtml(formatVariantLabel(item.size_ml || 5, item.variant_type));
+      const isDiscoverySet = item.item_type === "discovery_set" || item.variant_type === "discovery_set";
+      let variantHtml;
+      if (isDiscoverySet) {
+        const ds = getDiscoverySetSummary(item);
+        const linesHtml = ds.entries.map((e) => `<div style="margin-top:2px;">${escapeHtml(e)}</div>`).join("");
+        variantHtml = `Discovery Set${ds.totalVolText ? ` · Total volume: ${escapeHtml(ds.totalVolText)}` : ""}${linesHtml}`;
+      } else {
+        variantHtml = escapeHtml(formatVariantLabel(item.size_ml || 5, item.variant_type));
+      }
       const qty = parseInt(item.quantity, 10) || 1;
       const unitPrice = formatPrice(item.price);
       const lineTotal = formatPrice((Number(item.price) || 0) * qty);
@@ -134,7 +163,7 @@ function buildItemsTableHtml(items = []) {
           <td style="padding: 14px 12px; border-bottom: 1px solid #262522; color: #f4efe6; font-family: Georgia, serif; font-size: 14px;">
             <strong style="color: #f4efe6; font-weight: 500;">${name}</strong>
             <div style="color: #8e8a82; font-size: 11px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin-top: 3px;">
-              ${variantText}
+              ${variantHtml}
             </div>
           </td>
           <td style="padding: 14px 8px; border-bottom: 1px solid #262522; text-align: center; color: #c5c1b9; font-size: 13px;">
@@ -389,10 +418,18 @@ export function generateCustomerOrderEmailText({ order, items }) {
   const paymentInfo = classifyOrderPayment(order);
   const itemsList = (items || [])
     .map(
-      (item) =>
-        `- ${item.product_name || item.name} (${formatVariantLabel(item.size_ml, item.variant_type)}) x ${item.quantity} = ₹${
-          (Number(item.price) || 0) * (parseInt(item.quantity, 10) || 1)
-        }`
+      (item) => {
+        const isDiscoverySet = item.item_type === "discovery_set" || item.variant_type === "discovery_set";
+        const qty = parseInt(item.quantity, 10) || 1;
+        const lineTotal = (Number(item.price) || 0) * qty;
+        if (isDiscoverySet) {
+          const ds = getDiscoverySetSummary(item);
+          const listStr = ds.entries.length > 0 ? `\n   ${ds.entries.join("\n   ")}` : "";
+          const volStr = ds.totalVolText ? `\n   Total volume: ${ds.totalVolText}` : "";
+          return `- ${item.product_name || item.name} (Discovery Set) x ${qty} = ₹${lineTotal}${listStr}${volStr}`;
+        }
+        return `- ${item.product_name || item.name} (${formatVariantLabel(item.size_ml, item.variant_type)}) x ${qty} = ₹${lineTotal}`;
+      }
     )
     .join("\n");
 
@@ -456,12 +493,22 @@ export function generateOwnerOrderAlertHtml({ order, items }) {
   const itemsRows = (items || [])
     .map((item) => {
       const name = escapeHtml(item.product_name || item.name || "");
-      const variantText = escapeHtml(formatVariantLabel(item.size_ml || 5, item.variant_type));
+      const isDiscoverySet = item.item_type === "discovery_set" || item.variant_type === "discovery_set";
+      let nameHtml = name;
+      let variantText;
+      if (isDiscoverySet) {
+        const ds = getDiscoverySetSummary(item);
+        const linesHtml = ds.entries.map((e) => `<div style="color:#a39e93;font-size:11px;margin-top:2px;">${escapeHtml(e)}</div>`).join("");
+        nameHtml = `<div>${name}</div>${linesHtml}`;
+        variantText = `Discovery Set${ds.totalVolText ? ` (${escapeHtml(ds.totalVolText)})` : ` (${escapeHtml(String(ds.count))} pcs)`}`;
+      } else {
+        variantText = escapeHtml(formatVariantLabel(item.size_ml || 5, item.variant_type));
+      }
       const qty = parseInt(item.quantity, 10) || 1;
       const total = formatPrice((Number(item.price) || 0) * qty);
       return `
         <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
-          <td style="padding: 10px 8px; color: #f4efe6;">${name}</td>
+          <td style="padding: 10px 8px; color: #f4efe6;">${nameHtml}</td>
           <td style="padding: 10px 8px; color: #c6a15b; text-align: center;">${variantText}</td>
           <td style="padding: 10px 8px; color: #f4efe6; text-align: center;">${qty}</td>
           <td style="padding: 10px 8px; color: #f4efe6; text-align: right;">${total}</td>

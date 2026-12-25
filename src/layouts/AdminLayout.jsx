@@ -5,6 +5,7 @@ import {
   ShoppingBag,
   Droplets,
   Boxes,
+  Layers,
   MessageSquare,
   LogOut,
   ExternalLink,
@@ -23,6 +24,7 @@ const navigationItems = [
   { name: "Orders & Shipping", path: "/admin/orders", icon: ShoppingBag },
   { name: "Inventory & Alerts", path: "/admin/inventory", icon: Boxes },
   { name: "Perfume Catalog", path: "/admin/products", icon: Droplets },
+  { name: "Discovery Sets", path: "/admin/discovery-sets", icon: Layers },
   { name: "Offers & Promos", path: "/admin/offers", icon: Tag },
   { name: "Customer Reviews", path: "/admin/reviews", icon: MessageSquare },
 ];

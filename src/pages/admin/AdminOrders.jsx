@@ -13,6 +13,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { formatVariantLabel } from "../../utils/variantUtils";
 import {
   checkAdminPayment,
   fetchAdminOrders,
@@ -526,8 +527,17 @@ export default function AdminOrders() {
                                 <div>
                                   <p className="font-semibold text-[#f4efe6]">{item.name}</p>
                                   <p className="text-[11px] text-[#c6a15b]">
-                                    {item.size_ml}ml Atomizer Decant
+                                    {item.item_type === "discovery_set" || item.variant_type === "discovery_set"
+                                      ? `Discovery Set (${item.selected_products?.length || item.size_ml} perfumes)`
+                                      : formatVariantLabel(item.size_ml, item.variant_type)}
                                   </p>
+                                  {(item.item_type === "discovery_set" || item.variant_type === "discovery_set") &&
+                                    Array.isArray(item.selected_products) &&
+                                    item.selected_products.length > 0 && (
+                                      <p className="text-[10px] text-[#a39e93] mt-0.5 max-w-md">
+                                        {item.selected_products.map((p) => p.name).join(", ")}
+                                      </p>
+                                    )}
                                 </div>
                               </div>
 

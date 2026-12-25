@@ -23,6 +23,25 @@ import {
 import { updateReview, deleteReview } from "../controllers/reviewController.js";
 import { resendOrderConfirmation, checkAdminPayment } from "../controllers/orderController.js";
 import { getAdminOffers, updateAdminOffers } from "../controllers/offersController.js";
+import {
+  getAdminDiscoverySets,
+  createDiscoverySet,
+  updateDiscoverySet,
+  deleteDiscoverySet,
+  addProductToDiscoverySet,
+  removeProductFromDiscoverySet,
+  reorderDiscoverySetProducts,
+  addDiscoverySetSize,
+  updateDiscoverySetSize,
+  deleteDiscoverySetSize,
+  addDiscoverySetOption,
+  updateDiscoverySetOption,
+  deleteDiscoverySetOption,
+  saveDiscoverySetPricingMatrix,
+  addDiscoverySetOptionSizePrice,
+  updateDiscoverySetOptionSizePrice,
+  deleteDiscoverySetOptionSizePrice,
+} from "../controllers/discoverySetController.js";
 import { protect, adminOnly } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
@@ -70,5 +89,24 @@ router.delete("/reviews/:id", deleteReview);
 // Store Offers & Top Banner Management
 router.get("/offers", getAdminOffers);
 router.put("/offers", updateAdminOffers);
+
+// Discovery Sets Management
+router.get("/discovery-sets", getAdminDiscoverySets);
+router.post("/discovery-sets", createDiscoverySet);
+router.put("/discovery-sets/:id", updateDiscoverySet);
+router.delete("/discovery-sets/:id", deleteDiscoverySet);
+router.post("/discovery-sets/:id/products", addProductToDiscoverySet);
+router.delete("/discovery-sets/:id/products/:productId", removeProductFromDiscoverySet);
+router.put("/discovery-sets/:id/products/reorder", reorderDiscoverySetProducts);
+router.post("/discovery-sets/:id/sizes", addDiscoverySetSize);
+router.put("/discovery-sets/:id/sizes/:sizeId", updateDiscoverySetSize);
+router.delete("/discovery-sets/:id/sizes/:sizeId", deleteDiscoverySetSize);
+router.post("/discovery-sets/:id/options", addDiscoverySetOption);
+router.put("/discovery-sets/:id/options/:optionId", updateDiscoverySetOption);
+router.delete("/discovery-sets/:id/options/:optionId", deleteDiscoverySetOption);
+router.put("/discovery-sets/:id/pricing-matrix", saveDiscoverySetPricingMatrix);
+router.post("/discovery-sets/:id/options/:optionId/sizes", addDiscoverySetOptionSizePrice);
+router.put("/discovery-sets/:id/options/:optionId/sizes/:pricingId", updateDiscoverySetOptionSizePrice);
+router.delete("/discovery-sets/:id/options/:optionId/sizes/:pricingId", deleteDiscoverySetOptionSizePrice);
 
 export default router;

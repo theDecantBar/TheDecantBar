@@ -166,14 +166,33 @@ export default function Cart() {
                       {item.category}
                     </p>
                     <Link
-                      to={`/product/${item.productId}`}
+                      to={
+                        item.itemType === "discovery_set" && item.discoverySetSlug
+                          ? `/discovery-sets/${item.discoverySetSlug}`
+                          : `/product/${item.productId}`
+                      }
                       className="font-display text-xl text-[#f4efe6] hover:text-[#c6a15b] transition-colors"
                     >
                       {item.name}
                     </Link>
-                    <p className="mt-1 text-xs text-[#8e8a82]">
-                      Variant: <span className="text-[#f4efe6] font-medium">{formatVariantLabel(item.size_ml, item.variant_type)}</span>
-                    </p>
+                    {item.itemType === "discovery_set" ? (
+                      <div className="mt-1 text-xs text-[#8e8a82]">
+                        <span className="text-[#c6a15b] font-medium">
+                          Discovery Set · {item.selectedProducts?.length || item.size_ml} perfumes
+                          {item.selectedSizeLabel ? ` · ${item.selectedSizeLabel} each` : ""}
+                          {item.totalVolumeMl ? ` (${item.totalVolumeMl}ml total)` : ""}
+                        </span>
+                        {Array.isArray(item.selectedProducts) && item.selectedProducts.length > 0 && (
+                          <p className="mt-0.5 text-[11px] text-[#a39e93] line-clamp-2">
+                            {item.selectedProducts.map((p) => p.name).join(", ")}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs text-[#8e8a82]">
+                        Variant: <span className="text-[#f4efe6] font-medium">{formatVariantLabel(item.size_ml, item.variant_type)}</span>
+                      </p>
+                    )}
 
                     {/* Low Stock Urgency Alert */}
                     {Number(item.maxStock ?? 99) > 0 &&

@@ -478,8 +478,17 @@ export default function Account() {
                                       {item.name}
                                     </p>
                                     <p className="text-[11px] text-[#8e8a82]">
-                                      {formatVariantLabel(item.size_ml, item.variant_type)} × {item.quantity}
+                                      {item.item_type === "discovery_set" || item.variant_type === "discovery_set"
+                                        ? `Discovery Set (${item.selected_products?.length || item.size_ml} perfumes) × ${item.quantity}`
+                                        : `${formatVariantLabel(item.size_ml, item.variant_type)} × ${item.quantity}`}
                                     </p>
+                                    {(item.item_type === "discovery_set" || item.variant_type === "discovery_set") &&
+                                      Array.isArray(item.selected_products) &&
+                                      item.selected_products.length > 0 && (
+                                        <p className="text-[10px] text-[#a39e93] mt-0.5">
+                                          {item.selected_products.map((p) => p.name).join(", ")}
+                                        </p>
+                                      )}
                                   </div>
                                 </div>
                                 <span className="text-xs font-medium text-[#f4efe6]">

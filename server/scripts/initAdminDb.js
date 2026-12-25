@@ -202,8 +202,91 @@ export async function ensureAdminSchema() {
     await pool.query(`
       ALTER TABLE products
       ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT false,
-      ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP WITH TIME ZONE;
+      ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP WITH TIME ZONE,
+      ADD COLUMN IF NOT EXISTS is_placeholder BOOLEAN NOT NULL DEFAULT false;
       CREATE INDEX IF NOT EXISTS idx_products_is_archived ON products (is_archived);
+      CREATE INDEX IF NOT EXISTS idx_products_is_placeholder ON products (is_placeholder) WHERE is_placeholder = true;
+    `);
+
+    // 3b. Ensure Discovery Sets tables and order_items columns exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS discovery_sets (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(150) NOT NULL,
+        slug VARCHAR(160) UNIQUE NOT NULL,
+        description TEXT,
+        cover_image TEXT,
+        selection_type VARCHAR(30) NOT NULL DEFAULT 'multiple'
+          CHECK (selection_type IN ('fixed', 'choose_any', 'all', 'multiple')),
+        allowed_quantities JSONB NOT NULL DEFAULT '[]'::jsonb,
+        pricing_configuration JSONB NOT NULL DEFAULT '{}'::jsonb,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_discovery_sets_slug ON discovery_sets (slug);
+      CREATE INDEX IF NOT EXISTS idx_discovery_sets_active_order ON discovery_sets (is_active, display_order, id);
+
+      CREATE TABLE IF NOT EXISTS discovery_set_products (
+        id SERIAL PRIMARY KEY,
+        discovery_set_id INTEGER NOT NULL REFERENCES discovery_sets(id) ON DELETE CASCADE,
+        product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (discovery_set_id, product_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_discovery_set_products_set_order
+        ON discovery_set_products (discovery_set_id, display_order, id);
+
+      ALTER TABLE order_items
+        ADD COLUMN IF NOT EXISTS item_type VARCHAR(30) NOT NULL DEFAULT 'product',
+        ADD COLUMN IF NOT EXISTS discovery_set_id INTEGER REFERENCES discovery_sets(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS selected_products JSONB,
+        ADD COLUMN IF NOT EXISTS selected_size_ml NUMERIC(6,2),
+        ADD COLUMN IF NOT EXISTS total_volume_ml NUMERIC(8,2);
+
+      CREATE TABLE IF NOT EXISTS discovery_set_sizes (
+        id SERIAL PRIMARY KEY,
+        discovery_set_id INTEGER NOT NULL REFERENCES discovery_sets(id) ON DELETE CASCADE,
+        volume_ml NUMERIC(6,2) NOT NULL CHECK (volume_ml > 0),
+        label VARCHAR(40),
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (discovery_set_id, volume_ml)
+      );
+      CREATE INDEX IF NOT EXISTS idx_discovery_set_sizes_set_order
+        ON discovery_set_sizes (discovery_set_id, display_order, volume_ml);
+
+      CREATE TABLE IF NOT EXISTS discovery_set_options (
+        id SERIAL PRIMARY KEY,
+        discovery_set_id INTEGER NOT NULL REFERENCES discovery_sets(id) ON DELETE CASCADE,
+        option_key VARCHAR(40) NOT NULL,
+        label VARCHAR(60) NOT NULL,
+        required_count INTEGER CHECK (required_count IS NULL OR required_count > 0),
+        is_all BOOLEAN NOT NULL DEFAULT false,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (discovery_set_id, option_key)
+      );
+      CREATE INDEX IF NOT EXISTS idx_discovery_set_options_set_order
+        ON discovery_set_options (discovery_set_id, display_order, id);
+
+      CREATE TABLE IF NOT EXISTS discovery_set_pricing (
+        id SERIAL PRIMARY KEY,
+        discovery_set_id INTEGER NOT NULL REFERENCES discovery_sets(id) ON DELETE CASCADE,
+        option_id INTEGER NOT NULL REFERENCES discovery_set_options(id) ON DELETE CASCADE,
+        size_id INTEGER NOT NULL REFERENCES discovery_set_sizes(id) ON DELETE CASCADE,
+        price NUMERIC(10,2) NOT NULL CHECK (price > 0),
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (discovery_set_id, option_id, size_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_discovery_set_pricing_set
+        ON discovery_set_pricing (discovery_set_id);
     `);
 
     // 4. Ensure fragrance_notes table exists

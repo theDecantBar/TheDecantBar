@@ -28,6 +28,7 @@ import "./Navbar.css";
 
 const navItems = [
   { name: "Shop", path: "/products" },
+  { name: "Discovery Sets", path: "/discovery-sets" },
   { name: "About", path: "/about" },
   { name: "Contact", path: "/contact" },
   { name: "FAQ", path: "/faq" },
@@ -41,9 +42,10 @@ export default function Navbar() {
   const isHome = location.pathname === "/";
   const activeNavIndex = location.pathname === "/" ? 0
     : location.pathname === "/products" || location.pathname === "/shop" || location.pathname.startsWith("/product/") ? 1
-    : location.pathname === "/about" ? 2
-    : location.pathname === "/contact" ? 3
-    : location.pathname === "/faq" || location.pathname === "/faqs" ? 4 : -1;
+    : location.pathname.startsWith("/discovery-sets") ? 2
+    : location.pathname === "/about" ? 3
+    : location.pathname === "/contact" ? 4
+    : location.pathname === "/faq" || location.pathname === "/faqs" ? 5 : -1;
   const handlePillNavigation = (item, event) => {
     if (item.href === "/products" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) handleShopClick(event);
   };

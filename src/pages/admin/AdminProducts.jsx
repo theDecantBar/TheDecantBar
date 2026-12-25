@@ -1373,6 +1373,8 @@ export default function AdminProducts() {
     }
   };
 
+  const placeholderCount = products.filter((p) => Boolean(p.is_placeholder)).length;
+
   // Filtered Products
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
@@ -1381,7 +1383,9 @@ export default function AdminProducts() {
       p.brand?.toLowerCase().includes(search.toLowerCase());
     const matchesCategory =
       selectedCategory === "All" ||
-      p.category?.toLowerCase() === selectedCategory.toLowerCase();
+      (selectedCategory === "Placeholder"
+        ? Boolean(p.is_placeholder)
+        : p.category?.toLowerCase() === selectedCategory.toLowerCase());
     return matchesSearch && matchesCategory;
   });
 
@@ -1440,6 +1444,18 @@ export default function AdminProducts() {
               {cat}
             </button>
           ))}
+          {placeholderCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("Placeholder")}
+              className={`rounded-xl px-4 py-2.5 text-xs uppercase tracking-wider font-medium transition cursor-pointer border ${selectedCategory === "Placeholder"
+                ? "border-amber-400 bg-amber-500/20 text-amber-200 font-semibold shadow-sm"
+                : "border-amber-500/35 bg-amber-500/10 text-amber-300 hover:border-amber-400/70"
+                }`}
+            >
+              Needs Review ({placeholderCount})
+            </button>
+          )}
         </div>
       </div>
 
@@ -1490,6 +1506,11 @@ export default function AdminProducts() {
                           >
                             {p.name}
                           </button>
+                          {p.is_placeholder && (
+                            <span className="ml-2 inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300 align-middle">
+                              Placeholder / Needs Review
+                            </span>
+                          )}
                           {p.vibe && <p className="text-[10px] text-[#8e8a82] italic mt-0.5 max-w-[180px] truncate">{p.vibe}</p>}
                         </div>
                       </div>
@@ -1599,6 +1620,7 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
     weather: product?.weather || "All-Season",
     type: product?.type || "EDP",
     fullBottlePrice: product?.full_bottle_price || "",
+    isPlaceholder: Boolean(product?.is_placeholder),
   });
 
   const fallback = (product?.name || formData.name) ? getPerfumeProfile(product?.name || formData.name) : null;
@@ -2478,6 +2500,21 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
             </div>
             <button type="button" onClick={handleAddVariant} className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider text-[#c6a15b] hover:underline font-semibold cursor-pointer mt-1"><Plus size={12} /> Add Size Variant</button>
           </CollapsibleSection>
+
+          {/* Placeholder Review Status */}
+          {product && (
+            <label className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(formData.isPlaceholder)}
+                onChange={(e) => setFormData((prev) => ({ ...prev, isPlaceholder: e.target.checked }))}
+                className="accent-amber-400 cursor-pointer"
+              />
+              <span>
+                <strong>Placeholder / Needs Review</strong> — uncheck once you have replaced temporary descriptions, notes, prices, and bottle image.
+              </span>
+            </label>
+          )}
 
           {/* Form Actions */}
           <div className="flex justify-end gap-3 pt-3 border-t border-white/10">

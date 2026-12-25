@@ -11,6 +11,8 @@ import Home from "./pages/Home";
 // Lazy-loaded Storefront Routes
 const Products = lazy(() => import("./pages/products/Products"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail"));
+const DiscoverySets = lazy(() => import("./pages/DiscoverySets"));
+const DiscoverySetDetail = lazy(() => import("./pages/DiscoverySetDetail"));
 const Cart = lazy(() => import("./pages/Cart"));
 const Wishlist = lazy(() => import("./pages/Wishlist"));
 const Checkout = lazy(() => import("./pages/Checkout"));
@@ -36,6 +38,7 @@ const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminInventory = lazy(() => import("./pages/admin/AdminInventory"));
+const AdminDiscoverySets = lazy(() => import("./pages/admin/AdminDiscoverySets"));
 const AdminOffers = lazy(() => import("./pages/admin/AdminOffers"));
 const AdminReviews = lazy(() => import("./pages/admin/AdminReviews"));
 
@@ -80,6 +83,8 @@ export default function App() {
               <Route index element={<Home />} />
               <Route path="/products" element={<Products />} />
               <Route path="/shop" element={<Products />} />
+              <Route path="/discovery-sets" element={<DiscoverySets />} />
+              <Route path="/discovery-sets/:slug" element={<DiscoverySetDetail />} />
               <Route path="product/:id" element={<ProductDetail />} />
               <Route path="cart" element={<Cart />} />
               <Route path="wishlist" element={<Wishlist />} />
@@ -114,6 +119,7 @@ export default function App() {
                 <Route path="orders" element={<AdminOrders />} />
                 <Route path="inventory" element={<AdminInventory />} />
                 <Route path="products" element={<AdminProducts />} />
+                <Route path="discovery-sets" element={<AdminDiscoverySets />} />
                 <Route path="offers" element={<AdminOffers />} />
                 <Route path="reviews" element={<AdminReviews />} />
               </Route>

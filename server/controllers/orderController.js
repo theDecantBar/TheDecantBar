@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import { blockDisabledOnlinePayments } from "../config/paymentAvailability.js";
 import { getOffersConfig } from "../services/offersService.js";
 import { formatVariantLabel, normalizeVariantType } from "../utils/variantUtils.js";
+import { validateDiscoverySetCartItem } from "./discoverySetController.js";
 import {
   getCashfreeConfig,
   createCashfreeOrder as createCashfreeGatewayOrder,
@@ -68,6 +69,13 @@ async function validateAndCalculateCart(client, items) {
   let subtotal = 0;
 
   for (const item of items) {
+    // Handle configurable Discovery Set line items (validated strictly server-side)
+    if (item.itemType === "discovery_set" || item.discoverySetId) {
+      const dsItem = await validateDiscoverySetCartItem(client, item);
+      validatedItems.push(dsItem);
+      continue;
+    }
+
     const qty = Number(item.quantity);
     if (!Number.isSafeInteger(qty) || qty <= 0) {
       throw new Error(
@@ -153,7 +161,8 @@ async function validateAndCalculateCart(client, items) {
 
   // Every checkout locks shared variants in the same order to prevent deadlocks.
   subtotal = 0;
-  for (const item of [...validatedItems].sort(
+  const productLines = validatedItems.filter((item) => item.itemType !== "discovery_set");
+  for (const item of [...productLines].sort(
     (a, b) => a.variantId - b.variantId
   )) {
     if ((await availableStock(client, item.variantId)) < item.quantity) {
@@ -181,6 +190,11 @@ async function validateAndCalculateCart(client, items) {
     item.price = price;
     item.lineTotal = (Math.round(price * 100) * item.quantity) / 100;
     subtotal += item.lineTotal;
+  }
+  for (const item of validatedItems) {
+    if (item.itemType === "discovery_set") {
+      subtotal += item.lineTotal;
+    }
   }
 
   const offers = await getOffersConfig({ client });
@@ -375,21 +389,44 @@ export const createCashfreeOrder = async (req, res) => {
     order = saved.rows[0];
 
     for (const item of cart.validatedItems) {
-      await client.query(
-        `INSERT INTO order_items (order_id,variant_id,product_id,product_name,size_ml,variant_type,price,quantity,image_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [
-          order.id,
-          item.variantId,
-          item.productId,
-          item.name,
-          item.size_ml,
-          normalizeVariantType(item.variant_type),
-          item.price,
-          item.quantity,
-          item.image_url,
-        ]
-      );
+      if (item.itemType === "discovery_set") {
+        await client.query(
+          `INSERT INTO order_items (order_id,variant_id,product_id,product_name,size_ml,variant_type,price,quantity,image_url,item_type,discovery_set_id,selected_products,selected_size_ml,total_volume_ml)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14)`,
+          [
+            order.id,
+            null,
+            null,
+            item.name,
+            item.size_ml,
+            "discovery_set",
+            item.price,
+            item.quantity,
+            item.image_url,
+            "discovery_set",
+            item.discoverySetId,
+            JSON.stringify(item.selectedProducts || []),
+            item.selectedSizeMl ?? null,
+            item.totalVolumeMl ?? null,
+          ]
+        );
+      } else {
+        await client.query(
+          `INSERT INTO order_items (order_id,variant_id,product_id,product_name,size_ml,variant_type,price,quantity,image_url)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            order.id,
+            item.variantId,
+            item.productId,
+            item.name,
+            item.size_ml,
+            normalizeVariantType(item.variant_type),
+            item.price,
+            item.quantity,
+            item.image_url,
+          ]
+        );
+      }
     }
 
     const cfOrderId = `TDB_${order.id}_${crypto.randomBytes(4).toString("hex")}`;
@@ -695,8 +732,11 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
 
     const lines = await client.query(
       `SELECT variant_id AS "variantId", product_id AS "productId", product_name AS name,
-              size_ml, COALESCE(variant_type, 'sample') AS variant_type, price, quantity, image_url
-       FROM order_items WHERE order_id = $1 ORDER BY variant_id`,
+              size_ml, COALESCE(variant_type, 'sample') AS variant_type,
+              COALESCE(item_type, 'product') AS item_type,
+              discovery_set_id, selected_products, selected_size_ml, total_volume_ml,
+              price, quantity, image_url
+       FROM order_items WHERE order_id = $1 ORDER BY variant_id NULLS LAST, id ASC`,
       [order.id]
     );
     const validatedItems = lines.rows;
@@ -716,6 +756,9 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
       let stockAvailable =
         order.order_status === "Awaiting payment" && validatedItems.length > 0;
       for (const item of validatedItems) {
+        if (item.item_type === "discovery_set" || item.variant_type === "discovery_set") {
+          continue;
+        }
         if (
           !item.variantId ||
           (await availableStock(client, item.variantId, order.id)) <
@@ -730,6 +773,9 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
 
       if (stockAvailable) {
         for (const item of validatedItems) {
+          if (item.item_type === "discovery_set" || item.variant_type === "discovery_set" || !item.variantId) {
+            continue;
+          }
           await client.query(
             "UPDATE product_variants SET stock = stock - $1 WHERE id = $2",
             [item.quantity, item.variantId]
@@ -1182,6 +1228,11 @@ export const getMyOrders = async (req, res) => {
               'name', oi.product_name,
               'size_ml', oi.size_ml,
               'variant_type', COALESCE(oi.variant_type, 'sample'),
+              'item_type', COALESCE(oi.item_type, 'product'),
+              'discovery_set_id', oi.discovery_set_id,
+              'selected_products', oi.selected_products,
+              'selected_size_ml', oi.selected_size_ml,
+              'total_volume_ml', oi.total_volume_ml,
               'price', oi.price,
               'quantity', oi.quantity,
               'image_url', oi.image_url
@@ -1247,6 +1298,11 @@ export const getOrderById = async (req, res) => {
               'name', oi.product_name,
               'size_ml', oi.size_ml,
               'variant_type', COALESCE(oi.variant_type, 'sample'),
+              'item_type', COALESCE(oi.item_type, 'product'),
+              'discovery_set_id', oi.discovery_set_id,
+              'selected_products', oi.selected_products,
+              'selected_size_ml', oi.selected_size_ml,
+              'total_volume_ml', oi.total_volume_ml,
               'price', oi.price,
               'quantity', oi.quantity,
               'image_url', oi.image_url

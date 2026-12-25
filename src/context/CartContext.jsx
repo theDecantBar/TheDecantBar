@@ -76,6 +76,9 @@ const syncCartItemsWithCatalog = (prevItems, catalogProducts) => {
   let adjustedCount = 0;
 
   const nextItems = prevItems.map((item) => {
+    // Discovery sets are validated server-side against discovery_sets, not product_variants
+    if (item.itemType === "discovery_set") return item;
+
     const product = catalogProducts.find((p) => p.id === item.productId);
     if (!product) return item;
 
@@ -222,64 +225,150 @@ export function CartProvider({ children }) {
     }
 
     const cartItemId = `${product.id}-${selectedVariant.id}`;
+    const prevItems = cartItemsRef.current;
+    const existingIndex = prevItems.findIndex((item) => item.cartItemId === cartItemId);
+    let nextItems;
+    let toastMessage;
+    let toastType = "success";
 
-    setCartItems((prevItems) => {
-      const existingIndex = prevItems.findIndex((item) => item.cartItemId === cartItemId);
+    if (existingIndex > -1) {
+      nextItems = [...prevItems];
+      const currentQty = nextItems[existingIndex].quantity;
+      const newQty = currentQty + quantity;
 
-      if (existingIndex > -1) {
-        const updated = [...prevItems];
-        const currentQty = updated[existingIndex].quantity;
-        const newQty = currentQty + quantity;
-
-        if (newQty > availableStock) {
-          showToast(
-            `Only ${availableStock} unit(s) of ${product.name} (${variantLabel}) available in stock.`,
-            "warning"
-          );
-          updated[existingIndex] = {
-            ...updated[existingIndex],
-            quantity: availableStock,
-            maxStock: availableStock,
-            variant_type: variantType,
-          };
-        } else {
-          showToast(
-            `Added ${quantity}x ${product.name} (${variantLabel}) to your bag.`,
-            "success"
-          );
-          updated[existingIndex] = {
-            ...updated[existingIndex],
-            quantity: newQty,
-            maxStock: availableStock,
-            variant_type: variantType,
-          };
-        }
-        return updated;
+      if (newQty > availableStock) {
+        toastMessage = `Only ${availableStock} unit(s) of ${product.name} (${variantLabel}) available in stock.`;
+        toastType = "warning";
+        nextItems[existingIndex] = {
+          ...nextItems[existingIndex],
+          quantity: availableStock,
+          maxStock: availableStock,
+          variant_type: variantType,
+        };
+      } else {
+        toastMessage = `Added ${quantity}x ${product.name} (${variantLabel}) to your bag.`;
+        nextItems[existingIndex] = {
+          ...nextItems[existingIndex],
+          quantity: newQty,
+          maxStock: availableStock,
+          variant_type: variantType,
+        };
       }
-
-      // New item
+    } else {
       const initialQty = Math.min(quantity, availableStock);
-      showToast(
-        `Added ${initialQty}x ${product.name} (${variantLabel}) to your bag.`,
-        "success"
-      );
+      toastMessage = `Added ${initialQty}x ${product.name} (${variantLabel}) to your bag.`;
+      nextItems = [
+        ...prevItems,
+        {
+          cartItemId,
+          productId: product.id,
+          variantId: selectedVariant.id,
+          name: product.name,
+          category: product.category || "Fragrance",
+          image_url: product.image_url || "",
+          size_ml: selectedVariant.size_ml,
+          variant_type: variantType,
+          price: Number(selectedVariant.price),
+          quantity: initialQty,
+          maxStock: availableStock,
+        },
+      ];
+    }
 
-      const newItem = {
-        cartItemId,
-        productId: product.id,
-        variantId: selectedVariant.id,
-        name: product.name,
-        category: product.category || "Fragrance",
-        image_url: product.image_url || "",
-        size_ml: selectedVariant.size_ml,
-        variant_type: variantType,
-        price: Number(selectedVariant.price),
-        quantity: initialQty,
-        maxStock: availableStock,
+    cartItemsRef.current = nextItems;
+    setCartItems(nextItems);
+    showToast(toastMessage, toastType);
+
+    return true;
+  };
+
+  /**
+   * Add a configured Discovery Set (with optional dynamic size variant & volume) to the cart.
+   */
+  const addDiscoverySetToCart = (
+    setData,
+    selectedProducts = [],
+    quantityOption = "",
+    configuredPrice = 0,
+    meta = {}
+  ) => {
+    if (!setData?.id || !Array.isArray(selectedProducts) || selectedProducts.length === 0) {
+      return false;
+    }
+    const priceNum = Number(configuredPrice);
+    if (!Number.isFinite(priceNum) || priceNum <= 0) {
+      showToast(`Pricing is not configured for "${setData.name}".`, "warning");
+      return false;
+    }
+
+    const {
+      optionId = null,
+      optionLabel = null,
+      sizeId = null,
+      selectedSizeMl = null,
+      selectedSizeLabel = null,
+      totalVolumeMl = null,
+    } = meta || {};
+
+    const sortedIds = selectedProducts
+      .map((p) => Number(p.id))
+      .filter((n) => Number.isInteger(n) && n > 0)
+      .sort((a, b) => a - b);
+    const optKey = String(quantityOption || sortedIds.length).toLowerCase();
+    const sizeKey = selectedSizeMl !== null ? String(selectedSizeMl) : "default";
+    const cartItemId = `dset-${setData.id}-${optKey}-${sizeKey}-${sortedIds.join("_")}`;
+    const displayOpt = optionLabel || (optKey === "all" ? `All ${sortedIds.length}` : `Pick ${optKey}`);
+    const displaySize = selectedSizeLabel ? ` · ${selectedSizeLabel} each` : "";
+
+    const prevItems = cartItemsRef.current;
+    const existingIndex = prevItems.findIndex((i) => i.cartItemId === cartItemId);
+    let nextItems;
+    let toastMessage;
+
+    if (existingIndex > -1) {
+      nextItems = [...prevItems];
+      nextItems[existingIndex] = {
+        ...nextItems[existingIndex],
+        quantity: nextItems[existingIndex].quantity + 1,
       };
+      toastMessage = `Added another ${setData.name} (${displayOpt}${displaySize}) to your bag.`;
+    } else {
+      toastMessage = `Added ${setData.name} (${displayOpt}${displaySize}) to your bag.`;
+      nextItems = [
+        ...prevItems,
+        {
+          cartItemId,
+          itemType: "discovery_set",
+          discoverySetId: setData.id,
+          discoverySetSlug: setData.slug,
+          optionId,
+          sizeId,
+          selectedSizeMl,
+          selectedSizeLabel,
+          totalVolumeMl,
+          name: `${setData.name} (${displayOpt}${displaySize})`,
+          category: "Discovery Set",
+          image_url: setData.cover_image || selectedProducts[0]?.image_url || "",
+          size_ml: sortedIds.length,
+          variant_type: "discovery_set",
+          quantityOption: optKey,
+          selectedProductIds: sortedIds,
+          selectedProducts: selectedProducts.map((p) => ({
+            id: p.id,
+            name: p.name,
+            brand: p.brand || null,
+            size_ml: selectedSizeMl,
+          })),
+          price: priceNum,
+          quantity: 1,
+          maxStock: 99,
+        },
+      ];
+    }
 
-      return [...prevItems, newItem];
-    });
+    cartItemsRef.current = nextItems;
+    setCartItems(nextItems);
+    showToast(toastMessage, "success");
 
     return true;
   };
@@ -374,6 +463,7 @@ export function CartProvider({ children }) {
         cartCount,
         cartSubtotal,
         addToCart,
+        addDiscoverySetToCart,
         updateQuantity,
         removeFromCart,
         clearCart,

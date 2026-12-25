@@ -112,6 +112,11 @@ export const getAdminOrders = async (req, res) => {
               'name', oi.product_name,
               'size_ml', oi.size_ml,
               'variant_type', COALESCE(oi.variant_type, 'sample'),
+              'item_type', COALESCE(oi.item_type, 'product'),
+              'discovery_set_id', oi.discovery_set_id,
+              'selected_products', oi.selected_products,
+              'selected_size_ml', oi.selected_size_ml,
+              'total_volume_ml', oi.total_volume_ml,
               'price', oi.price,
               'quantity', oi.quantity,
               'image_url', oi.image_url
@@ -712,7 +717,15 @@ export const updateProduct = async (req, res) => {
       longevity,
       projection,
       whenToWear,
+      is_placeholder,
+      isPlaceholder,
     } = req.body;
+    const nextIsPlaceholder =
+      is_placeholder !== undefined
+        ? Boolean(is_placeholder)
+        : isPlaceholder !== undefined
+        ? Boolean(isPlaceholder)
+        : null;
 
     let cleanImageUrl = imageUrl !== undefined ? (imageUrl ? imageUrl.trim() : null) : undefined;
     if (cleanImageUrl && cleanImageUrl.startsWith("data:image/")) {
@@ -751,7 +764,8 @@ export const updateProduct = async (req, res) => {
          vibe         = COALESCE($15, vibe),
          longevity    = COALESCE($16, longevity),
          projection   = COALESCE($17, projection),
-         when_to_wear = COALESCE($18::jsonb, when_to_wear)
+         when_to_wear = COALESCE($18::jsonb, when_to_wear),
+         is_placeholder = COALESCE($19::boolean, is_placeholder)
        WHERE id = $10
        RETURNING *`,
       [
@@ -773,6 +787,7 @@ export const updateProduct = async (req, res) => {
         longevity !== undefined ? (longevity ? longevity.trim() : null) : null,
         projection !== undefined ? (projection ? projection.trim() : null) : null,
         whenToWear !== undefined ? JSON.stringify(whenToWear || {}) : null,
+        nextIsPlaceholder,
       ]
     );
 

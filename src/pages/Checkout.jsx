@@ -506,17 +506,32 @@ export default function Checkout() {
     setIsSubmitting(true);
     setErrorMessage("");
 
-    const itemPayload = cartItems.map((item) => ({
-      id: item.productId || item.id,
-      productId: item.productId || item.id,
-      variantId: item.variantId,
-      name: item.name,
-      size_ml: item.size_ml,
-      variant_type: item.variant_type,
-      price: item.price,
-      quantity: item.quantity,
-      image_url: item.image_url,
-    }));
+    const itemPayload = cartItems.map((item) =>
+      item.itemType === "discovery_set"
+        ? {
+            itemType: "discovery_set",
+            discoverySetId: item.discoverySetId,
+            optionId: item.optionId ?? null,
+            sizeId: item.sizeId ?? null,
+            selectedSizeMl: item.selectedSizeMl ?? null,
+            quantityOption: item.quantityOption,
+            selectedProductIds: item.selectedProductIds,
+            name: item.name,
+            quantity: item.quantity,
+            image_url: item.image_url,
+          }
+        : {
+            id: item.productId || item.id,
+            productId: item.productId || item.id,
+            variantId: item.variantId,
+            name: item.name,
+            size_ml: item.size_ml,
+            variant_type: item.variant_type,
+            price: item.price,
+            quantity: item.quantity,
+            image_url: item.image_url,
+          }
+    );
 
     const cleanPayload = {
       fullName: formData.fullName.trim(),
@@ -1331,7 +1346,9 @@ export default function Checkout() {
                         {item.name}
                       </p>
                       <p className="text-[11px] text-[#8e8a82]">
-                        {formatVariantLabel(item.size_ml, item.variant_type)} × {item.quantity}
+                        {item.itemType === "discovery_set"
+                          ? `Discovery Set (${item.selectedProducts?.length || item.size_ml} perfumes) × ${item.quantity}`
+                          : `${formatVariantLabel(item.size_ml, item.variant_type)} × ${item.quantity}`}
                       </p>
                     </div>
                   </div>
