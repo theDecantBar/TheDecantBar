@@ -140,10 +140,17 @@ async function searchWikimedia(queries) {
     const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=12&gsrnamespace=6&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
 
     try {
-      const res = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+      const res = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        signal: AbortSignal.timeout(6500),
+      });
       if (!res.ok) continue;
 
       const data = await res.json();
+      if (data?.error) {
+        console.warn("Wikimedia API error:", data.error.code || data.error.info);
+        continue;
+      }
       const pages = data.query?.pages || {};
 
       for (const page of Object.values(pages)) {
@@ -195,7 +202,104 @@ async function searchWikimedia(queries) {
 }
 
 /**
- * Main search function: Orchestrates Unsplash, Pexels, and Wikimedia Commons.
+ * Search Openverse (Creative Commons open image index, zero API key required).
+ */
+async function searchOpenverse(queries) {
+  const queryList = Array.isArray(queries) ? queries : [queries];
+  const candidates = [];
+  const seenIds = new Set();
+
+  for (const q of queryList) {
+    if (candidates.length >= 6) break;
+    const url = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=10&mature=false`;
+
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        signal: AbortSignal.timeout(6500),
+      });
+      if (!res.ok) continue;
+
+      const data = await res.json();
+      for (const item of data.results || []) {
+        if (!item?.id || seenIds.has(item.id)) continue;
+        const preview = item.thumbnail || item.url;
+        const full = item.url || item.thumbnail;
+        if (!preview || !full) continue;
+        const mime = (item.filetype || "").toLowerCase();
+        if (mime === "svg") continue;
+
+        seenIds.add(item.id);
+        candidates.push({
+          id: `openverse_${item.id}`,
+          title: item.title || q,
+          previewUrl: preview,
+          fullUrl: full,
+          width: item.width || 600,
+          height: item.height || 600,
+          source: "Openverse",
+          photographer: item.creator || undefined,
+        });
+        if (candidates.length >= 8) break;
+      }
+    } catch (e) {
+      console.warn("Openverse search error for query", q, e.message);
+    }
+  }
+
+  return candidates;
+}
+
+/**
+ * Search Wikipedia article PageImages as an extra reliable fallback when Commons CirrusSearch is busy.
+ */
+async function searchWikipediaImages(queries) {
+  const queryList = Array.isArray(queries) ? queries : [queries];
+  const candidates = [];
+  const seenIds = new Set();
+
+  for (const q of queryList) {
+    if (candidates.length >= 6) break;
+    const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=8&prop=pageimages&piprop=thumbnail|original&pithumbsize=500&format=json&origin=*`;
+
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        signal: AbortSignal.timeout(6500),
+      });
+      if (!res.ok) continue;
+
+      const data = await res.json();
+      const pages = data.query?.pages || {};
+      for (const page of Object.values(pages)) {
+        if (seenIds.has(page.pageid)) continue;
+        const thumb = page.thumbnail?.source;
+        const orig = page.original?.source;
+        if (!thumb && !orig) continue;
+        if (/\.svg(\?|$)/i.test(orig || thumb)) continue;
+
+        seenIds.add(page.pageid);
+        candidates.push({
+          id: `wp_${page.pageid}`,
+          title: page.title || q,
+          previewUrl: thumb || orig,
+          fullUrl: thumb || orig,
+          width: page.thumbnail?.width || 500,
+          height: page.thumbnail?.height || 500,
+          source: "Wikipedia",
+        });
+        if (candidates.length >= 8) break;
+      }
+    } catch (e) {
+      console.warn("Wikipedia image search error for query", q, e.message);
+    }
+  }
+
+  return candidates;
+}
+
+/**
+ * Main search function: Orchestrates Unsplash, Pexels, Wikimedia Commons, Openverse, and Wikipedia.
  */
 export async function searchNoteImages(noteName, customQuery = null) {
   if (!noteName || typeof noteName !== "string") {
@@ -230,13 +334,31 @@ export async function searchNoteImages(noteName, customQuery = null) {
     }
   }
 
-  // 3. Fallback / Zero-Config: Wikimedia Commons Botanical Search
+  // 3. Zero-Config Multi-Provider Waterfall: Wikimedia Commons -> Openverse -> Wikipedia
   const searchQueries = customQuery ? [customQuery] : getRefinedQueries(queryToUse);
-  const wikiResults = await searchWikimedia(searchQueries);
 
+  const wikiResults = await searchWikimedia(searchQueries);
+  if (wikiResults.length > 0) {
+    return {
+      query: queryToUse,
+      provider: "Wikimedia Commons (Open Botanical)",
+      candidates: wikiResults.slice(0, 8),
+    };
+  }
+
+  const openverseResults = await searchOpenverse(searchQueries);
+  if (openverseResults.length > 0) {
+    return {
+      query: queryToUse,
+      provider: "Openverse (Creative Commons)",
+      candidates: openverseResults.slice(0, 8),
+    };
+  }
+
+  const wpResults = await searchWikipediaImages(searchQueries);
   return {
     query: queryToUse,
-    provider: "Wikimedia Commons (Open Botanical)",
-    candidates: wikiResults.slice(0, 8),
+    provider: wpResults.length > 0 ? "Wikipedia" : "Wikimedia Commons / Openverse",
+    candidates: wpResults.slice(0, 8),
   };
 }

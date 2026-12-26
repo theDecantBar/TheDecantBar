@@ -184,7 +184,7 @@ export async function deletePerfumeImage(imageUrl) {
 }
 
 /**
- * Uploads or downloads a fragrance note image to permanent storage (Supabase and local public/images/notes).
+ * Uploads or downloads a fragrance note image to permanent storage (Supabase first, local disk fallback).
  */
 export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
   let fileBuffer = buffer;
@@ -215,13 +215,7 @@ export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
     .slice(0, 35);
   const uniqueFileName = `${cleanSlug}_${Date.now()}.${ext}`;
 
-  // 1. Ensure local copy exists in public/images/notes/
-  await fs.mkdir(localNotesDir, { recursive: true });
-  const localFilePath = path.join(localNotesDir, uniqueFileName);
-  await fs.writeFile(localFilePath, fileBuffer);
-  const localUrl = `/images/notes/${uniqueFileName}`;
-
-  // 2. Upload to Supabase Storage if configured
+  // 1. Upload to Supabase Storage first (works on read-only serverless hosts like Vercel)
   const supabase = getSupabase();
   if (supabase) {
     try {
@@ -245,18 +239,31 @@ export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
           return {
             success: true,
             imageUrl: urlData.publicUrl,
-            localUrl,
+            localUrl: null,
             storage: "supabase",
           };
         }
       } else {
-        console.warn("[Note Image] Supabase upload failed, using local copy:", error.message);
+        console.warn("[Note Image] Supabase upload failed, falling back to local:", error.message);
       }
     } catch (sbErr) {
-      console.warn("[Note Image] Supabase storage exception, using local copy:", sbErr.message);
+      console.warn("[Note Image] Supabase storage exception, falling back to local:", sbErr.message);
     }
   }
 
+  // 2. Local File System fallback (local development when Supabase is unavailable)
+  try {
+    await fs.mkdir(localNotesDir, { recursive: true });
+    const localFilePath = path.join(localNotesDir, uniqueFileName);
+    await fs.writeFile(localFilePath, fileBuffer);
+  } catch (fsErr) {
+    if (fsErr.code === "EROFS" || fsErr.code === "EACCES" || fsErr.code === "EPERM") {
+      throw new Error("Cloud storage upload failed and server filesystem is read-only.");
+    }
+    throw fsErr;
+  }
+
+  const localUrl = `/images/notes/${uniqueFileName}`;
   console.log(`[Note Image] Stored locally: ${localUrl}`);
   return {
     success: true,
