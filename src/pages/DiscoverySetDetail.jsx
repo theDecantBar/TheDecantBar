@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Layers,
   ShoppingBag,
-  Sparkles,
   ExternalLink,
   AlertCircle,
   Droplets,
@@ -36,6 +35,19 @@ export default function DiscoverySetDetail() {
   const [selectedSizeId, setSelectedSizeId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [pendingOptionWarning, setPendingOptionWarning] = useState(null);
+  const [lineupScroll, setLineupScroll] = useState({
+    canLeft: false,
+    canRight: false,
+    scrollable: false,
+  });
+
+  useEffect(() => {
+    if (setData?.name) {
+      document.title = `${setData.name} — Discovery Set | The Decant Bar`;
+    } else {
+      document.title = "Discovery Set | The Decant Bar";
+    }
+  }, [setData?.name]);
 
   useEffect(() => {
     let active = true;
@@ -238,8 +250,37 @@ export default function DiscoverySetDetail() {
     });
   };
 
+  const updateLineupScroll = () => {
+    const el = lineupRef.current;
+    if (!el) return;
+    const scrollable = el.scrollWidth > el.clientWidth + 6;
+    const canLeft = el.scrollLeft > 6;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 6;
+    setLineupScroll((prev) =>
+      prev.scrollable === scrollable && prev.canLeft === canLeft && prev.canRight === canRight
+        ? prev
+        : { scrollable, canLeft, canRight }
+    );
+  };
+
+  useEffect(() => {
+    const el = lineupRef.current;
+    if (!el) return undefined;
+    updateLineupScroll();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateLineupScroll) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", updateLineupScroll);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateLineupScroll);
+    };
+  }, [setData, loading]);
+
   const scrollLineup = (dir) => {
-    lineupRef.current?.scrollBy({ left: dir * 360, behavior: "smooth" });
+    const el = lineupRef.current;
+    if (!el) return;
+    const step = Math.max(260, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({ left: dir * step, behavior: "smooth" });
   };
 
   if (loading) {
@@ -287,7 +328,7 @@ export default function DiscoverySetDetail() {
           className="max-w-3xl"
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-[#c6a15b]/35 bg-[#c6a15b]/10 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#d8c08a] mb-3">
-            <Sparkles size={11} />
+            <Layers size={11} />
             <span>Curated Discovery Set · {products.length} Perfumes</span>
           </div>
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-[#f4efe6] tracking-tight">
@@ -302,35 +343,13 @@ export default function DiscoverySetDetail() {
 
         {/* 1. Horizontal Perfume Lineup Centerpiece */}
         <section className="mt-10 sm:mt-12">
-          <div className="flex items-end justify-between mb-5 gap-4">
-            <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-[#c6a15b]">
-                Fragrance Lineup
-              </h2>
-              <p className="mt-1 text-xs text-[#8e8a82]">
-                Swipe to explore all {products.length} bottles. Click <strong className="text-[#c5c1b9]">View Details</strong> for notes & reviews, or <strong className="text-[#c5c1b9]">Select</strong> to add to your set.
-              </p>
-            </div>
-            {products.length > 3 && (
-              <div className="hidden sm:flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => scrollLineup(-1)}
-                  aria-label="Scroll lineup left"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#171715] text-[#c5c1b9] hover:border-[#c6a15b] hover:text-[#c6a15b] transition cursor-pointer"
-                >
-                  <ChevronLeft size={17} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollLineup(1)}
-                  aria-label="Scroll lineup right"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#171715] text-[#c5c1b9] hover:border-[#c6a15b] hover:text-[#c6a15b] transition cursor-pointer"
-                >
-                  <ChevronRight size={17} />
-                </button>
-              </div>
-            )}
+          <div className="mb-5">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-[#c6a15b]">
+              Fragrance Lineup
+            </h2>
+            <p className="mt-1 text-xs text-[#8e8a82]">
+              Swipe or use the side arrows to explore all {products.length} bottles. Click <strong className="text-[#c5c1b9]">View Details</strong> for notes & reviews, or <strong className="text-[#c5c1b9]">Select</strong> to add to your set.
+            </p>
           </div>
 
           {products.length === 0 ? (
@@ -338,10 +357,35 @@ export default function DiscoverySetDetail() {
               Perfumes are being curated for this set. Check back soon.
             </div>
           ) : (
-            <div
-              ref={lineupRef}
-              className="flex gap-5 overflow-x-auto pb-5 pt-2 px-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:thin] [scrollbar-color:#c6a15b44_transparent]"
-            >
+            <div className="relative">
+              {lineupScroll.scrollable && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => scrollLineup(-1)}
+                    disabled={!lineupScroll.canLeft}
+                    aria-label="Scroll lineup left"
+                    className="absolute left-1.5 sm:-left-4 top-[38%] -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[#c6a15b]/55 bg-[#11110f]/85 text-[#f4efe6] shadow-[0_8px_24px_rgba(0,0,0,0.75)] backdrop-blur-md transition hover:border-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                  >
+                    <ChevronLeft size={18} strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollLineup(1)}
+                    disabled={!lineupScroll.canRight}
+                    aria-label="Scroll lineup right"
+                    className="absolute right-1.5 sm:-right-4 top-[38%] -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[#c6a15b]/55 bg-[#11110f]/85 text-[#f4efe6] shadow-[0_8px_24px_rgba(0,0,0,0.75)] backdrop-blur-md transition hover:border-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                  >
+                    <ChevronRight size={18} strokeWidth={2} />
+                  </button>
+                </>
+              )}
+
+              <div
+                ref={lineupRef}
+                onScroll={updateLineupScroll}
+                className="flex gap-5 overflow-x-auto pb-5 pt-2 px-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:thin] [scrollbar-color:#c6a15b44_transparent]"
+              >
               {products.map((product, idx) => {
                 const isSelected = selectedIds.includes(product.id);
                 const disableSelect = !isSelected && !isAllMode && selectedIds.length >= requiredCount;
@@ -419,6 +463,7 @@ export default function DiscoverySetDetail() {
                   </motion.div>
                 );
               })}
+              </div>
             </div>
           )}
         </section>

@@ -1,5 +1,6 @@
 import Container from "../ui/Container";
 import CategoryCard from "./CategoryCard";
+import MobileAutoSlider from "../ui/MobileAutoSlider";
 
 import nicheWebp from "../../assets/images/niche.webp";
 import nicheJpg from "../../assets/images/niche.jpg";
@@ -65,8 +66,22 @@ export default function CategoryBanners() {
           </p>
         </div>
 
-        {/* Category Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+        {/* Mobile Auto-Slider with Side Arrows */}
+        <div className="md:hidden">
+          <MobileAutoSlider
+            items={categoryCardsData}
+            getKey={(cat) => cat.title}
+            ariaLabel="Shop by collection carousel"
+            intervalMs={4200}
+            arrowTopClass="top-[42%] -translate-y-1/2"
+            renderItem={(category, index) => (
+              <CategoryCard category={category} index={index} disableReveal />
+            )}
+          />
+        </div>
+
+        {/* Desktop Category Cards Grid */}
+        <div className="hidden md:grid md:grid-cols-3 gap-6 lg:gap-8">
           {categoryCardsData.map((category, index) => (
             <CategoryCard
               key={category.title}

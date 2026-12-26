@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import Hero from "../components/Hero";
 import FeaturedDecants from "../components/home/FeaturedDecants";
 import CategoryBanners from "../components/home/CategoryBanners";
+import DiscoverySetsSection from "../components/home/DiscoverySetsSection";
 import DecantGuide from "../components/home/DecantGuide";
 import Testimonials from "../components/home/Testimonials";
 
@@ -28,6 +29,7 @@ export default function Home() {
     <div className="bg-[#11110f] text-[#f4efe6]">
       <Hero />
       <CategoryBanners />
+      <Reveal><DiscoverySetsSection /></Reveal>
       <Reveal><FeaturedDecants /></Reveal>
       <Reveal><DecantGuide /></Reveal>
       <Reveal><Testimonials /></Reveal>

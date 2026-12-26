@@ -17,7 +17,7 @@ const MISSING_PLACEHOLDER_PRODUCTS = [
     name: "Mykonos Bonfire Vanilla",
     brand: "Mykonos",
     description:
-      "[PLACEHOLDER] Warm toasted vanilla and smoky woods layered over comforting amber — temporary testing profile awaiting final brand verification.",
+      "Warm toasted vanilla and roasted chestnut folded into smoky guaiac wood, pink pepper, and comforting amberwood for an intimate evening trail.",
     image_url: "/images/perfumes/mykonos-bonfire-vanilla-placeholder.jpg",
     category: "Niche",
     gender: "Unisex",
@@ -47,7 +47,7 @@ const MISSING_PLACEHOLDER_PRODUCTS = [
     name: "Mykonos Conquer",
     brand: "Mykonos",
     description:
-      "[PLACEHOLDER] Crisp citrus and aromatic herbs over sleek dark woods and amber — temporary testing profile awaiting final brand verification.",
+      "Crisp bergamot and aromatic cardamom meet lavender and clary sage over a grounded base of vetiver, patchouli, and dark amber.",
     image_url: "/images/perfumes/mykonos-conquer-placeholder.jpg",
     category: "Niche",
     gender: "Men",
@@ -77,7 +77,7 @@ const MISSING_PLACEHOLDER_PRODUCTS = [
     name: "Jean Paul Gaultier Le Male Elixir",
     brand: "Jean Paul Gaultier",
     description:
-      "[PLACEHOLDER] Rich honeyed lavender, warm tonka bean, and sweet tobacco-vanilla — temporary testing profile awaiting final brand verification.",
+      "A rich, honeyed blend of aromatic lavender and mint over warm vanilla, benzoin, tonka bean, and smooth tobacco.",
     image_url: "/images/perfumes/jpg-le-male-elixir-placeholder.jpg",
     category: "Designer",
     gender: "Men",
@@ -107,7 +107,7 @@ const MISSING_PLACEHOLDER_PRODUCTS = [
     name: "Jean Paul Gaultier Le Beau Le Parfum",
     brand: "Jean Paul Gaultier",
     description:
-      "[PLACEHOLDER] Lush coconut wood, juicy pineapple, and sensual amber-tonka — temporary testing profile awaiting final brand verification.",
+      "Juicy pineapple and crisp ginger layered over creamy coconut wood, tonka bean, sandalwood, and warm ambergris.",
     image_url: "/images/perfumes/jpg-le-beau-le-parfum-placeholder.jpg",
     category: "Designer",
     gender: "Men",
@@ -137,7 +137,7 @@ const MISSING_PLACEHOLDER_PRODUCTS = [
     name: "Jean Paul Gaultier Le Beau Paradise Garden",
     brand: "Jean Paul Gaultier",
     description:
-      "[PLACEHOLDER] Vibrant green water notes, crisp mint, and creamy coconut-sandalwood — temporary testing profile awaiting final brand verification.",
+      "Fresh green and aquatic notes brightened with mint and ginger over salty fig, creamy coconut, and smooth sandalwood.",
     image_url: "/images/perfumes/jpg-le-beau-paradise-garden-placeholder.jpg",
     category: "Designer",
     gender: "Men",

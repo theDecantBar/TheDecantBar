@@ -23,7 +23,7 @@ export type NavigationItem = {
 const defaultItems: NavigationItem[] = [
   { label: "Home", icon: Home, href: "/" },
   { label: "Shop", icon: ShoppingBag, href: "/products" },
-  { label: "Sets", icon: Layers, href: "/discovery-sets" },
+  { label: "Discovery", icon: Layers, href: "/discovery-sets" },
   { label: "About", icon: Info, href: "/about" },
   { label: "Contact", icon: MessageCircle, href: "/contact" },
   { label: "Help", icon: CircleHelp, href: "/faq" },
@@ -85,7 +85,7 @@ export function BottomNavBar({
               onNavigate?.(item, event);
             }}
             className={cn(
-              "group relative flex h-9 min-w-[48px] sm:min-w-[52px] lg:min-w-[54px] flex-col items-center justify-center rounded-full px-2 sm:px-2.5 py-0.5 text-center transition-all duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a15b]",
+              "group relative flex h-9 min-w-[54px] sm:min-w-[58px] lg:min-w-[60px] flex-col items-center justify-center rounded-full px-2.5 sm:px-3 py-0.5 text-center transition-all duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a15b]",
               active
                 ? "bg-[#c6a15b]/15 text-[#d8c08a] shadow-[inset_0_0_8px_rgba(198,161,91,0.12)]"
                 : "text-muted-foreground hover:bg-muted/70 hover:text-[#f4efe6]"
