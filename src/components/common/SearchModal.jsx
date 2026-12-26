@@ -12,6 +12,7 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import HighlightMatch from "./HighlightMatch";
 import { getProducts } from "../../services/api";
+import { rankProductsBySearch } from "../../utils/fuzzySearch";
 
 // Curated luxury perfume houses stocked in the catalog
 const LUXURY_HOUSES_POOL = [
@@ -219,26 +220,11 @@ export default function SearchModal({ isOpen, onClose }) {
     };
   }, [isOpen]);
 
-  // Filter products based on query (supports multi-word tokens and prefix ranking)
-  const trimmed = query.trim().toLowerCase();
+  // Filter products with typo-tolerant fuzzy + prefix matching
+  const trimmed = query.trim();
   const filteredProducts = useMemo(() => {
-    const searchWords = trimmed.split(/\s+/).filter(Boolean);
-    if (searchWords.length === 0) return [];
-    return products
-      .filter((p) => {
-        const haystack = `${p.brand || ""} ${p.name || ""} ${p.category || ""} ${p.weather || ""}`.toLowerCase();
-        return searchWords.every((word) => haystack.includes(word));
-      })
-      .sort((a, b) => {
-        const aName = String(a.name || "").toLowerCase();
-        const bName = String(b.name || "").toLowerCase();
-        const aStarts = aName.startsWith(trimmed);
-        const bStarts = bName.startsWith(trimmed);
-        if (aStarts && !bStarts) return -1;
-        if (!aStarts && bStarts) return 1;
-        return 0;
-      })
-      .slice(0, 8);
+    if (!trimmed) return [];
+    return rankProductsBySearch(products, trimmed, 8);
   }, [products, trimmed]);
 
   const handleSelectProduct = useCallback(

@@ -1,6 +1,7 @@
 console.log("PRODUCT CONTROLLER FILE LOADED");
 
 import pool from "../config/db.js";
+import { rankProductsBySearch } from "../utils/fuzzySearch.js";
 
 // Fast in-memory cache for catalog products
 let allProductsCache = null;
@@ -51,42 +52,10 @@ export const getProducts = async (req, res) => {
     conditions.push("COALESCE(p.is_archived, false) = false");
     conditions.push("p.image_url IS NOT NULL AND TRIM(p.image_url) != ''");
 
-    // Search query by product name, brand, or category
-    let orderByClause = "ORDER BY p.created_at DESC";
-
-    if (search && search.trim() !== "") {
-      const searchTrimmed = search.trim();
-      const words = searchTrimmed.split(/\s+/).filter(Boolean);
-
-      words.forEach((word) => {
-        values.push(`%${word}%`);
-        const idx = values.length;
-
-        conditions.push(`(
-          p.name ILIKE $${idx}
-          OR p.brand ILIKE $${idx}
-          OR p.category ILIKE $${idx}
-          OR CONCAT(COALESCE(p.brand, ''), ' ', COALESCE(p.name, '')) ILIKE $${idx}
-        )`);
-      });
-
-      values.push(`${searchTrimmed}%`);
-      const prefixIdx = values.length;
-
-      values.push(`%${searchTrimmed}%`);
-      const fullIdx = values.length;
-
-      orderByClause = `ORDER BY
-        CASE
-          WHEN p.name ILIKE $${prefixIdx} THEN 1
-          WHEN p.brand ILIKE $${prefixIdx} THEN 2
-          WHEN CONCAT(COALESCE(p.brand, ''), ' ', COALESCE(p.name, '')) ILIKE $${prefixIdx} THEN 3
-          WHEN p.name ILIKE $${fullIdx} THEN 4
-          WHEN p.brand ILIKE $${fullIdx} THEN 5
-          ELSE 6
-        END,
-        p.name ASC`;
-    }
+    // Search query is ranked in JS with typo-tolerant fuzzy + prefix matching
+    const searchTrimmed = search && typeof search === "string" ? search.trim() : "";
+    const hasSearch = searchTrimmed !== "";
+    const orderByClause = "ORDER BY p.created_at DESC";
 
     // Fragrance Classification / Category
     const categories = parseMultiParam(category);
@@ -169,7 +138,7 @@ export const getProducts = async (req, res) => {
     let limitClause = "";
     const parsedLimit = parseInt(limit, 10);
 
-    if (!isNaN(parsedLimit) && parsedLimit > 0) {
+    if (!hasSearch && !isNaN(parsedLimit) && parsedLimit > 0) {
       values.push(parsedLimit);
       limitClause = `LIMIT $${values.length}`;
     }
@@ -230,11 +199,38 @@ export const getProducts = async (req, res) => {
       ${limitClause}
     `;
 
+    // Fast-path: if only search (+ optional limit) is passed and cache is warm, rank directly in memory
+    if (
+      hasSearch &&
+      !category &&
+      !gender &&
+      !weather &&
+      !type &&
+      allProductsCache &&
+      Date.now() - allProductsCacheTime < CACHE_LIFETIME_MS
+    ) {
+      const ranked = rankProductsBySearch(
+        allProductsCache,
+        searchTrimmed,
+        !isNaN(parsedLimit) && parsedLimit > 0 ? parsedLimit : 0
+      );
+      return res.json(ranked);
+    }
+
     const result = await pool.query(query, values);
 
-    if (isDefaultCatalog) {
+    if (isDefaultCatalog || (hasSearch && !category && !gender && !weather && !type)) {
       allProductsCache = result.rows;
       allProductsCacheTime = Date.now();
+    }
+
+    if (hasSearch) {
+      const ranked = rankProductsBySearch(
+        result.rows,
+        searchTrimmed,
+        !isNaN(parsedLimit) && parsedLimit > 0 ? parsedLimit : 0
+      );
+      return res.json(ranked);
     }
 
     res.json(result.rows);

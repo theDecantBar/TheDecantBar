@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import ProductCard from "../../components/products/ProductCard";
 import FilterBar from "../../components/FilterBar";
 import { getProducts } from "../../services/api";
+import { rankProductsBySearch } from "../../utils/fuzzySearch";
 
 const PRODUCTS_PER_PAGE = 32;
 
@@ -58,7 +59,7 @@ function Products() {
       setError("");
 
       try {
-        const data = await getProducts({
+        let data = await getProducts({
           search: searchParam,
           category,
           gender,
@@ -66,6 +67,18 @@ function Products() {
         });
 
         if (!active) return;
+
+        if (searchParam.trim() && Array.isArray(data) && data.length === 0) {
+          const fallbackPool = await getProducts({
+            category,
+            gender,
+            weather,
+          });
+          if (!active) return;
+          if (Array.isArray(fallbackPool)) {
+            data = rankProductsBySearch(fallbackPool, searchParam);
+          }
+        }
 
         setProducts(data);
         setCurrentPage(1);

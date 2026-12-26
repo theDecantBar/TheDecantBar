@@ -10,12 +10,15 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import HighlightMatch from "./HighlightMatch";
+import { getProducts } from "../../services/api";
+import { rankProductsBySearch } from "../../utils/fuzzySearch";
 
 export default function LiveSearch() {
   const navigate = useNavigate();
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const resultsListRef = useRef(null);
+  const catalogCacheRef = useRef(null);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -45,7 +48,22 @@ export default function LiveSearch() {
         }
 
         const data = await response.json();
-        setResults(Array.isArray(data) ? data : []);
+        let nextResults = Array.isArray(data) ? data : [];
+
+        // Fallback fuzzy match using full catalog if backend returns empty (e.g. un-restarted local API)
+        if (nextResults.length === 0) {
+          if (!Array.isArray(catalogCacheRef.current)) {
+            const catalog = await getProducts();
+            if (Array.isArray(catalog)) {
+              catalogCacheRef.current = catalog;
+            }
+          }
+          if (Array.isArray(catalogCacheRef.current)) {
+            nextResults = rankProductsBySearch(catalogCacheRef.current, trimmed, 8);
+          }
+        }
+
+        setResults(nextResults);
         setIsOpen(true);
         setActiveIndex(-1);
       } catch (err) {
