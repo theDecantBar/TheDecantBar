@@ -236,7 +236,7 @@ export default function LiveSearch() {
             }
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search 99+ fragrances..."
+          placeholder="Search fragrances..."
           aria-label="Search fragrances"
           aria-autocomplete="list"
           aria-expanded={isOpen}

@@ -342,7 +342,7 @@ export default function SearchModal({ isOpen, onClose }) {
                 setActiveIndex(-1);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search 99+ fragrances, brands, or accords..."
+              placeholder="Search fragrances, brands, or accords..."
               className="w-full bg-transparent text-sm sm:text-base text-[#f4efe6] placeholder-[#817b70] outline-none"
             />
 

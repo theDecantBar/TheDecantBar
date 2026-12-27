@@ -345,7 +345,7 @@ export default function Navbar() {
                       strokeWidth={1.5}
                       className="shrink-0 text-[#c6a15b]"
                     />
-                    <span className="flex-1 text-left">Search 99+ fragrances...</span>
+                    <span className="flex-1 text-left">Search fragrances...</span>
                   </button>
 
                   {/* Mobile navigation links */}

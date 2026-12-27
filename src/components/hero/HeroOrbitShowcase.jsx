@@ -236,7 +236,7 @@ export default function HeroOrbitShowcase() {
     <>
       <div className="pt-2 sm:pt-3">
         <ArrowFillButton
-          btnText="Discover Popular Scents"
+          btnText="The Cult Collection"
           href="#"
           onClick={(e) => {
             e.preventDefault();

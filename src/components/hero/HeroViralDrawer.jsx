@@ -191,7 +191,7 @@ export default function HeroViralDrawer() {
          ======================================================== */}
       <div className="pt-3">
         <ArrowFillButton
-          btnText="Discover Popular Scents"
+          btnText="The Cult Collection"
           href="#"
           onClick={(e) => {
             e.preventDefault();

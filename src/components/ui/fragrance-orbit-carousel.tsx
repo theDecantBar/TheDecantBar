@@ -81,9 +81,9 @@ export const DEFAULT_FRAGRANCES: Fragrance[] = [
     likes: 4820,
     searchQuery: "Oud Maracuja",
     dualFrame: {
-      frame1Image: "/images/showcase/oud_maracuja_frame1.jpg",
+      frame1Image: "/images/showcase/oud_maracuja_cutout.png",
       bottle2Image: "/images/showcase/oud_maracuja_cutout.png",
-      bg1: "radial-gradient(ellipse 68% 72% at 50% 48%, #85786c 0%, #5c5249 48%, #2b2520 85%, #161310 100%)",
+      bg1: "radial-gradient(ellipse 64% 68% at 50% 48%, #2e2822 0%, #1d1915 50%, #110f0d 85%, #090807 100%)",
       bg2: "radial-gradient(circle at 78% 52%, rgba(28, 72, 165, 0.32) 0%, rgba(198, 161, 91, 0.1) 34%, transparent 62%), radial-gradient(ellipse 75% 80% at 68% 48%, #1d1915 0%, #0d1320 55%, #07080c 100%)",
       auraBg: "radial-gradient(circle, rgba(36, 98, 210, 0.38) 0%, rgba(198, 161, 91, 0.14) 48%, transparent 74%)",
       floorBg: "radial-gradient(ellipse at center, rgba(16, 60, 145, 0.5) 0%, rgba(0, 0, 0, 0.8) 55%, transparent 80%)",
@@ -606,10 +606,10 @@ const CSS_STYLES = `
 .frg-oud-bottle-1 {
   position: absolute;
   left: 50%;
-  top: 94px;
-  width: 490px;
-  height: 490px;
-  margin-left: -245px;
+  top: 148px;
+  width: 340px;
+  height: 340px;
+  margin-left: -170px;
   z-index: 3;
   will-change: transform, opacity;
   -webkit-mask-image: radial-gradient(ellipse 46% 48% at 50% 50%, #000 58%, transparent 96%);
@@ -621,14 +621,23 @@ const CSS_STYLES = `
   object-fit: cover;
   display: block;
 }
+.frg-oud-bottle-1--cutout {
+  -webkit-mask-image: none;
+  mask-image: none;
+  padding: 12px;
+}
+.frg-oud-bottle-1--cutout img {
+  object-fit: contain;
+  filter: drop-shadow(0 24px 32px rgba(0, 0, 0, 0.72));
+}
 
 /* Frame 2: Crisp Cutout Bottle on Right + Animated Notes & Leader Arrows on Left */
 .frg-oud-f2-bottle {
   position: absolute;
   right: 54px;
-  top: 44px;
+  top: 96px;
   width: 260px;
-  height: 472px;
+  height: 380px;
   z-index: 4;
   display: flex;
   align-items: center;
@@ -655,7 +664,7 @@ const CSS_STYLES = `
 .frg-oud-f2-bottle img {
   position: relative;
   z-index: 1;
-  max-height: 454px;
+  max-height: 340px;
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 28px 34px rgba(0, 0, 0, 0.72));
@@ -1323,10 +1332,10 @@ const CSS_STYLES = `
   }
   .frg-oud-bottle-1 {
     left: 50%;
-    top: clamp(118px, 21vh, 178px);
-    width: min(76vw, 310px);
-    height: min(76vw, 310px);
-    margin-left: calc(min(76vw, 310px) / -2);
+    top: clamp(128px, 24vh, 186px);
+    width: min(58vw, 240px);
+    height: min(58vw, 240px);
+    margin-left: calc(min(58vw, 240px) / -2);
   }
   .frg-oud-arrows {
     display: none;
@@ -2255,7 +2264,7 @@ export function FragranceOrbitCarousel({
               {/* Frame 1 Centered Studio Bottle (click to reveal notes + subtle 3D tilt) */}
               <div
                 ref={(el) => { ensureDualHandle(i).bottle1 = el; }}
-                className={`frg-oud-bottle-1 ${index === i && dualStage === 0 ? "frg-oud-bottle-1--clickable" : ""}`}
+                className={`frg-oud-bottle-1 ${df.frame1Image?.endsWith(".png") ? "frg-oud-bottle-1--cutout" : ""} ${index === i && dualStage === 0 ? "frg-oud-bottle-1--clickable" : ""}`}
                 onClick={() => {
                   if (index === i && dualStage === 0) select(i, 1, 1);
                 }}

@@ -28,10 +28,10 @@ const contactChannels = [
   {
     icon: Phone,
     badge: "Call Us",
-    title: "[CONFIRM PHONE NUMBER BEFORE PUBLISHING]",
+    title: "+91 9988789993",
     subtitle: "Mon – Sat, 10:00 AM – 7:00 PM IST",
-    actionText: "Phone Support",
-    href: null,
+    actionText: "Call Concierge",
+    href: "tel:+919988789993",
   },
   {
     icon: Mail,
