@@ -4,6 +4,7 @@ import Hero from "../components/Hero";
 import FeaturedDecants from "../components/home/FeaturedDecants";
 import CategoryBanners from "../components/home/CategoryBanners";
 import DiscoverySetsSection from "../components/home/DiscoverySetsSection";
+import RetailPacksSection from "../components/home/RetailPacksSection";
 import DecantGuide from "../components/home/DecantGuide";
 import Testimonials from "../components/home/Testimonials";
 
@@ -30,6 +31,7 @@ export default function Home() {
       <Hero />
       <CategoryBanners />
       <Reveal><DiscoverySetsSection /></Reveal>
+      <Reveal><RetailPacksSection /></Reveal>
       <Reveal><FeaturedDecants /></Reveal>
       <Reveal><DecantGuide /></Reveal>
       <Reveal><Testimonials /></Reveal>

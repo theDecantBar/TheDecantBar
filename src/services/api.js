@@ -74,3 +74,29 @@ export async function getProducts(options = {}) {
   inFlightRequests.set(query, requestPromise);
   return requestPromise;
 }
+
+/**
+ * Fetch active non-archived perfumes that have an active 100ml Full Bottle variant.
+ * Returns only the qualifying 100ml Full Bottle variant(s) per product.
+ */
+export async function getRetailPacks(options = {}) {
+  const { limit } = options;
+  const params = new URLSearchParams();
+  if (limit && Number(limit) > 0) {
+    params.set("limit", String(limit));
+  }
+  const qs = params.toString();
+  const url = qs
+    ? `${API_BASE_URL}/products/retail-packs?${qs}`
+    : `${API_BASE_URL}/products/retail-packs`;
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`API error: ${response.status} ${response.statusText}`);
+  }
+  const data = await response.json();
+  if (!Array.isArray(data)) {
+    throw new Error("Unexpected retail packs response");
+  }
+  return data;
+}

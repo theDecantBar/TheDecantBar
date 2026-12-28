@@ -34,14 +34,26 @@ export const protect = async (req, res, next) => {
     );
 
     if (result.rows.length === 0) {
-      return res.status(401).json({ message: "Not authorized. User account not found." });
+      return res.status(401).json({
+        message: "Not authorized. User account not found.",
+        code: "INVALID_TOKEN",
+      });
     }
 
     req.user = result.rows[0];
     return next();
   } catch (error) {
-    console.warn("Token verification failed:", error.message);
-    return res.status(401).json({ message: "Not authorized. Session expired or invalid token." });
+    const isExpired = error?.name === "TokenExpiredError";
+    console.warn(
+      `Token verification failed (${req.method} ${req.originalUrl}):`,
+      error.message
+    );
+    return res.status(401).json({
+      message: isExpired
+        ? "Not authorized. Session expired. Please log in again."
+        : "Not authorized. Invalid authentication token.",
+      code: isExpired ? "TOKEN_EXPIRED" : "INVALID_TOKEN",
+    });
   }
 };
 

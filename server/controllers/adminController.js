@@ -23,6 +23,7 @@ import {
   normalizeVariantType,
   formatVariantLabel,
 } from "../utils/variantUtils.js";
+import { notifyBackInStockForVariants } from "../services/restockNotificationService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -846,6 +847,16 @@ export const updateProduct = async (req, res) => {
         normalizedVariants.push({ id: rawId, variantType, sizeMl, price, stock: Math.floor(stock), active });
       }
 
+      // Snapshot existing variant stocks before modifying so we can detect 0 -> >0 restocks after COMMIT
+      const prevVariantsRes = await client.query(
+        `SELECT id, stock FROM product_variants WHERE product_id = $1`,
+        [id]
+      );
+      const previousStockByVariantId = new Map(
+        prevVariantsRes.rows.map((row) => [Number(row.id), Number(row.stock ?? 0)])
+      );
+      var restockTransitions = [];
+
       // Delete removed variants FIRST so re-adding/changing to a freed (variant_type, size_ml) never hits UNIQUE constraint
       const existingKeptIds = normalizedVariants
         .filter((v) => v.id !== null)
@@ -863,6 +874,7 @@ export const updateProduct = async (req, res) => {
       // Update existing variants (or insert if client supplied an unknown id? No, verify row exists)
       for (const v of normalizedVariants) {
         if (v.id !== null) {
+          const prevStock = previousStockByVariantId.get(Number(v.id)) ?? 0;
           const upd = await client.query(
             `UPDATE product_variants
              SET 
@@ -881,6 +893,16 @@ export const updateProduct = async (req, res) => {
               message: `Variant ID ${v.id} was not found for this fragrance. Please refresh and try again.`,
             });
           }
+          if (prevStock <= 0 && v.stock > 0) {
+            restockTransitions.push({
+              variantId: v.id,
+              productId: Number(id),
+              previousStock: prevStock,
+              newStock: v.stock,
+              sizeMl: v.sizeMl,
+              variantType: v.variantType,
+            });
+          }
         } else {
           await client.query(
             `INSERT INTO product_variants
@@ -894,6 +916,13 @@ export const updateProduct = async (req, res) => {
 
     await client.query("COMMIT");
     invalidateProductCache();
+
+    // Notify subscribers for any variants whose stock transitioned from 0 to > 0 (non-blocking)
+    if (typeof restockTransitions !== "undefined" && restockTransitions.length > 0) {
+      notifyBackInStockForVariants(restockTransitions).catch((err) =>
+        console.warn("[RestockNotify] Background notification error:", err.message)
+      );
+    }
 
     // If perfume image was replaced, automatically delete previous image to avoid duplicates
     if (cleanImageUrl && oldImageUrl && cleanImageUrl !== oldImageUrl) {
@@ -1109,6 +1138,16 @@ export const updateVariantStock = async (req, res) => {
 
     const cleanStock = stock !== undefined ? Math.max(0, parseInt(stock, 10) || 0) : null;
 
+    // Fetch previous stock so we only trigger back-in-stock alerts on 0 -> >0 transitions
+    const prevRes = await pool.query(
+      "SELECT id, product_id, stock, size_ml, variant_type FROM product_variants WHERE id = $1",
+      [numericId]
+    );
+    if (prevRes.rows.length === 0) {
+      return res.status(404).json({ message: "Decant variant not found." });
+    }
+    const previousStock = Number(prevRes.rows[0].stock ?? 0);
+
     let query;
     let params;
 
@@ -1119,7 +1158,7 @@ export const updateVariantStock = async (req, res) => {
         WHERE id = $3
         RETURNING *
       `;
-      params = [cleanStock, Boolean(active), id];
+      params = [cleanStock, Boolean(active), numericId];
     } else if (cleanStock !== null) {
       query = `
         UPDATE product_variants
@@ -1127,7 +1166,7 @@ export const updateVariantStock = async (req, res) => {
         WHERE id = $2
         RETURNING *
       `;
-      params = [cleanStock, id];
+      params = [cleanStock, numericId];
     } else {
       query = `
         UPDATE product_variants
@@ -1135,7 +1174,7 @@ export const updateVariantStock = async (req, res) => {
         WHERE id = $2
         RETURNING *
       `;
-      params = [Boolean(active), id];
+      params = [Boolean(active), numericId];
     }
 
     const result = await pool.query(query, params);
@@ -1146,6 +1185,22 @@ export const updateVariantStock = async (req, res) => {
 
     const updatedVariant = result.rows[0];
     invalidateProductCache();
+
+    // Notify customers subscribed to this exact variant when stock moves from 0 to > 0 (non-blocking)
+    if (cleanStock !== null && previousStock <= 0 && Number(updatedVariant.stock ?? 0) > 0) {
+      notifyBackInStockForVariants([
+        {
+          variantId: updatedVariant.id,
+          productId: updatedVariant.product_id,
+          previousStock,
+          newStock: Number(updatedVariant.stock),
+          sizeMl: updatedVariant.size_ml,
+          variantType: updatedVariant.variant_type,
+        },
+      ]).catch((err) =>
+        console.warn("[RestockNotify] Background notification error:", err.message)
+      );
+    }
 
     // Trigger low stock email alert to owner when stock drops to <= 5
     if (cleanStock !== null && cleanStock <= 5) {
@@ -1202,8 +1257,31 @@ export const bulkUpdateAllStock = async (req, res) => {
   try {
     const { stock = 10 } = req.body;
     const cleanStock = Math.max(0, parseInt(stock, 10) || 0);
+
+    let restockCandidates = [];
+    if (cleanStock > 0) {
+      const oosRes = await pool.query(
+        "SELECT id, product_id, stock, size_ml, variant_type FROM product_variants WHERE COALESCE(stock, 0) <= 0"
+      );
+      restockCandidates = oosRes.rows.map((row) => ({
+        variantId: row.id,
+        productId: row.product_id,
+        previousStock: Number(row.stock ?? 0),
+        newStock: cleanStock,
+        sizeMl: row.size_ml,
+        variantType: row.variant_type,
+      }));
+    }
+
     const result = await pool.query("UPDATE product_variants SET stock = $1 RETURNING id", [cleanStock]);
     invalidateProductCache();
+
+    if (restockCandidates.length > 0) {
+      notifyBackInStockForVariants(restockCandidates).catch((err) =>
+        console.warn("[RestockNotify] Bulk restock notification error:", err.message)
+      );
+    }
+
     res.json({
       message: `All ${result.rowCount} bottle variants successfully updated to ${cleanStock} units.`,
       updatedCount: result.rowCount,

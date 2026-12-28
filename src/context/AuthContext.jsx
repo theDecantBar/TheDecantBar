@@ -1,12 +1,21 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { loginUser, registerUser, getProfile, googleAuthApi } from "../services/authApi";
+import {
+  USER_KEY,
+  AUTH_EXPIRED_EVENT,
+  clearStoredAuth,
+  getValidStoredToken,
+} from "../utils/authSession";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const [token, setToken] = useState(() => getValidStoredToken());
+
   const [user, setUser] = useState(() => {
     try {
-      const savedUser = localStorage.getItem("tdb_user");
+      if (!getValidStoredToken()) return null;
+      const savedUser = localStorage.getItem(USER_KEY);
       if (!savedUser) return null;
       const parsed = JSON.parse(savedUser);
       if (parsed) {
@@ -18,27 +27,32 @@ export function AuthProvider({ children }) {
     }
   });
 
-  const [token, setToken] = useState(() => {
-    try {
-      return localStorage.getItem("tdb_token") || null;
-    } catch {
-      return null;
-    }
-  });
-
   const [isLoading, setIsLoading] = useState(() => Boolean(token));
 
-  const logout = () => {
+  const logout = useCallback(() => {
     setUser(null);
     setToken(null);
-    localStorage.removeItem("tdb_token");
-    localStorage.removeItem("tdb_user");
-  };
+    clearStoredAuth();
+  }, []);
 
-  // Validate or synchronize user profile on startup if token exists
+  // Listen for global 401 token-expiration events from any API service
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      setUser(null);
+      setToken(null);
+      clearStoredAuth();
+    };
+
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+    return () => {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+    };
+  }, []);
+
+  // Validate or synchronize user profile on startup if a non-expired token exists
   useEffect(() => {
     async function verifySession() {
-      const savedToken = localStorage.getItem("tdb_token");
+      const savedToken = getValidStoredToken();
       if (savedToken) {
         try {
           const res = await getProfile(savedToken);
@@ -48,18 +62,26 @@ export function AuthProvider({ children }) {
               isAdmin: Boolean(res.user.isAdmin || res.user.is_admin),
             };
             setUser(userObj);
-            localStorage.setItem("tdb_user", JSON.stringify(userObj));
+            setToken(savedToken);
+            localStorage.setItem(USER_KEY, JSON.stringify(userObj));
           }
         } catch (err) {
-          console.warn("Session expired or invalid, logging out:", err.message);
-          logout();
+          if (err?.status === 401) {
+            console.warn("Session expired or invalid, logging out:", err.message);
+            logout();
+          } else {
+            console.warn("Unable to verify session right now:", err.message);
+          }
         }
+      } else {
+        setUser(null);
+        setToken(null);
       }
       setIsLoading(false);
     }
 
     verifySession();
-  }, []);
+  }, [logout]);
 
   const loginWithToken = (userData, userToken) => {
     const userObj = {

@@ -2,6 +2,13 @@ console.log("PRODUCT CONTROLLER FILE LOADED");
 
 import pool from "../config/db.js";
 import { rankProductsBySearch } from "../utils/fuzzySearch.js";
+import {
+  ensureStockNotificationsSchema,
+  isValidNotificationEmail,
+  normalizeNotificationEmail,
+  sendSubscriptionConfirmationEmail,
+} from "../services/restockNotificationService.js";
+import { formatVariantLabel } from "../utils/variantUtils.js";
 
 // Fast in-memory cache for catalog products
 let allProductsCache = null;
@@ -244,6 +251,68 @@ export const getProducts = async (req, res) => {
   }
 };
 
+// GET RETAIL PACKS (Active non-archived products with active 100ml Full Bottle variant)
+export const getRetailPacks = async (req, res) => {
+  try {
+    const values = [];
+    let limitClause = "";
+    const parsedLimit = parseInt(req.query.limit, 10);
+    if (!isNaN(parsedLimit) && parsedLimit > 0) {
+      values.push(parsedLimit);
+      limitClause = `LIMIT $${values.length}`;
+    }
+
+    const query = `
+      SELECT
+        p.*,
+        COALESCE(
+          (
+            SELECT ROUND(AVG(pr.rating)::numeric, 1)
+            FROM product_reviews pr
+            WHERE pr.product_id = p.id
+          ), 0
+        ) AS average_rating,
+        (
+          SELECT COUNT(*)::integer
+          FROM product_reviews pr
+          WHERE pr.product_id = p.id
+        ) AS review_count,
+        json_agg(
+          json_build_object(
+            'id', pv.id,
+            'size_ml', pv.size_ml,
+            'variant_type', pv.variant_type,
+            'price', pv.price,
+            'stock', pv.stock,
+            'active', pv.active
+          )
+          ORDER BY pv.price ASC, pv.id ASC
+        ) AS variants
+      FROM products p
+      INNER JOIN product_variants pv
+        ON p.id = pv.product_id
+       AND pv.variant_type = 'full_bottle'
+       AND pv.size_ml = 100
+       AND pv.active IS NOT FALSE
+      WHERE COALESCE(p.is_archived, false) = false
+        AND p.image_url IS NOT NULL
+        AND TRIM(p.image_url) != ''
+      GROUP BY p.id
+      ORDER BY p.name ASC
+      ${limitClause}
+    `;
+
+    const result = await pool.query(query, values);
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Error fetching retail packs:", error);
+    res.status(500).json({
+      message: "Failed to fetch retail packs",
+      error: error.message,
+    });
+  }
+};
+
 // GET SINGLE PRODUCT BY ID
 export const getProductById = async (req, res) => {
   try {
@@ -333,96 +402,125 @@ export const getProductById = async (req, res) => {
   }
 };
 
-// REGISTER CUSTOMER RESTOCK NOTIFICATION
+// REGISTER CUSTOMER RESTOCK NOTIFICATION (Variant-Specific Email Alert)
 export const requestStockNotification = async (req, res) => {
   try {
-    let { productId, variantId, productName, sizeMl, contactInfo } = req.body;
+    await ensureStockNotificationsSchema();
 
-    if (!contactInfo || !String(contactInfo).trim()) {
+    const { productId, variantId, email, contactInfo } = req.body || {};
+    const rawEmail = email ?? contactInfo;
+    const cleanEmail = normalizeNotificationEmail(rawEmail);
+
+    if (!isValidNotificationEmail(cleanEmail)) {
       return res.status(400).json({
-        message: "Please provide an email or WhatsApp number.",
+        message: "Please enter a valid email address.",
       });
     }
 
-    const cleanContactInfo = String(contactInfo).trim();
-    if (cleanContactInfo.length > 120) {
+    const parsedProductId = Number(productId);
+    const parsedVariantId = Number(variantId);
+
+    if (!Number.isInteger(parsedProductId) || parsedProductId <= 0) {
+      return res.status(400).json({ message: "A valid product ID is required." });
+    }
+
+    if (!Number.isInteger(parsedVariantId) || parsedVariantId <= 0) {
+      return res.status(400).json({ message: "Please select a specific size variant." });
+    }
+
+    // Verify product and exact variant exist together and fetch authoritative metadata
+    const metaRes = await pool.query(
+      `SELECT pv.id AS variant_id, pv.product_id, pv.size_ml, pv.variant_type, pv.stock,
+              p.name AS product_name, p.image_url
+       FROM product_variants pv
+       JOIN products p ON p.id = pv.product_id
+       WHERE pv.id = $1 AND pv.product_id = $2`,
+      [parsedVariantId, parsedProductId]
+    );
+
+    if (metaRes.rows.length === 0) {
+      return res.status(404).json({ message: "Selected fragrance size was not found." });
+    }
+
+    const meta = metaRes.rows[0];
+    const variantLabel = formatVariantLabel(meta.size_ml, meta.variant_type);
+
+    if (Number(meta.stock ?? 0) > 0) {
       return res.status(400).json({
-        message: "Contact information must be 120 characters or fewer.",
+        message: `${meta.product_name} ${variantLabel} is already in stock! You can add it to your bag right now.`,
       });
-    }
-
-    const parsedProductId = productId ? Number(productId) : null;
-    if (productId && (!Number.isInteger(parsedProductId) || parsedProductId <= 0)) {
-      return res.status(400).json({ message: "Invalid product ID." });
-    }
-
-    const parsedVariantId = variantId ? Number(variantId) : null;
-    if (variantId && (!Number.isInteger(parsedVariantId) || parsedVariantId <= 0)) {
-      return res.status(400).json({ message: "Invalid variant ID." });
-    }
-
-    if (!productName && parsedProductId) {
-      const pRes = await pool.query(
-        "SELECT name FROM products WHERE id = $1",
-        [parsedProductId]
-      );
-
-      if (pRes.rows.length > 0) {
-        productName = pRes.rows[0].name;
-      }
-    }
-
-    if (!sizeMl && parsedVariantId) {
-      const vRes = await pool.query(
-        "SELECT size_ml FROM product_variants WHERE id = $1",
-        [parsedVariantId]
-      );
-
-      if (vRes.rows.length > 0) {
-        sizeMl = vRes.rows[0].size_ml;
-      }
     }
 
     const existingRes = await pool.query(
-      `SELECT id FROM stock_notifications
+      `SELECT id, status FROM stock_notifications
        WHERE LOWER(contact_info) = LOWER($1)
-         AND product_id IS NOT DISTINCT FROM $2
-         AND variant_id IS NOT DISTINCT FROM $3
+         AND product_id = $2
+         AND variant_id = $3
+         AND status = 'Pending'
        LIMIT 1`,
-      [cleanContactInfo, parsedProductId, parsedVariantId]
+      [cleanEmail, parsedProductId, parsedVariantId]
     );
 
     if (existingRes.rows.length > 0) {
       return res.status(200).json({
         alreadySubscribed: true,
-        message: "You're already on the restock alert list for this decant.",
+        message: `You're already subscribed for ${meta.product_name} ${variantLabel}. We'll email you when it's back in stock.`,
         notification: existingRes.rows[0],
       });
     }
 
     const result = await pool.query(
       `INSERT INTO stock_notifications
-        (product_id, variant_id, product_name, size_ml, contact_info)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING *`,
+        (product_id, variant_id, product_name, size_ml, variant_type, contact_info, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'Pending')
+       RETURNING id, product_id, variant_id, product_name, size_ml, variant_type, status, created_at`,
       [
         parsedProductId,
         parsedVariantId,
-        productName ? String(productName).trim().slice(0, 120) : null,
-        sizeMl ? Number(sizeMl) : null,
-        cleanContactInfo,
+        String(meta.product_name).trim().slice(0, 160),
+        Number(meta.size_ml),
+        meta.variant_type || "sample",
+        cleanEmail,
       ]
     );
 
-    res.status(201).json({
-      message:
-        "Notification registered! We'll alert you the moment this perfume is back in stock.",
-      notification: result.rows[0],
+    const savedNotification = result.rows[0];
+    console.info("[RestockNotify] Subscription created", {
+      notificationId: savedNotification.id,
+      productId: parsedProductId,
+      variantId: parsedVariantId,
+      variantLabel,
+    });
+
+    // Send immediate confirmation email (separate from the future back-in-stock alert)
+    const emailResult = await sendSubscriptionConfirmationEmail({
+      productId: parsedProductId,
+      productName: meta.product_name,
+      sizeMl: meta.size_ml,
+      variantType: meta.variant_type,
+      email: cleanEmail,
+      imageUrl: meta.image_url,
+    });
+
+    return res.status(201).json({
+      message: emailResult.accepted
+        ? `Subscription saved and confirmation email sent. We'll alert you as soon as ${meta.product_name} ${variantLabel} is back in stock.`
+        : `Subscription saved for ${meta.product_name} ${variantLabel}, but we couldn't send the confirmation email right now. You are still on the restock alert list.`,
+      confirmationEmailSent: emailResult.accepted,
+      emailMessageId: emailResult.messageId,
+      confirmationEmailError: emailResult.accepted ? undefined : emailResult.error,
+      notification: savedNotification,
     });
   } catch (error) {
+    if (error?.code === "23505") {
+      return res.status(200).json({
+        alreadySubscribed: true,
+        message: "You're already subscribed for this fragrance size. We'll email you when it's back in stock.",
+      });
+    }
     console.error("Error creating stock notification:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to register restock notification.",
     });
   }
