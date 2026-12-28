@@ -10,7 +10,7 @@ import {
   searchAdminNoteImages, saveAdminNoteImage, fetchAdminNotes,
 } from "../../services/adminApi";
 import { getPerfumeProfile, KNOWN_PERFUMES } from "../../data/perfumeNotes";
-import { prepareAccordBars } from "../../utils/accordUtils";
+import { getAccordColor, prepareAccordBars } from "../../utils/accordUtils";
 import { VARIANT_TYPES, normalizeVariantType, formatVariantLabel } from "../../utils/variantUtils";
 import {
   getNoteVisual,
@@ -195,22 +195,20 @@ function brandMatchesQuery(brand, query) {
 
 function normalizeAccord(item, index = 0) {
   if (!item) return null;
-  const defaultColor = ACCORD_COLORS[index % ACCORD_COLORS.length];
   if (typeof item === "string") {
     const trimmed = item.trim();
     if (!trimmed) return null;
     return {
       name: trimmed,
       percentage: Math.max(30, 95 - index * 8),
-      color: defaultColor,
+      color: getAccordColor(trimmed),
     };
   }
   if (typeof item === "object") {
     const name = String(item.name || item.title || "").trim();
     if (!name) return null;
     const percentage = typeof item.percentage === "number" ? item.percentage : 60;
-    const color = item.color || defaultColor;
-    return { name, percentage, color };
+    return { name, percentage, color: getAccordColor(name) };
   }
   return null;
 }

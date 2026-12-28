@@ -1,25 +1,32 @@
-const ACCORD_COLORS = {
-  "warm spicy": "#9b4437",
+export const ACCORD_COLORS = {
+  citrus: "#f2e53b",
+  amber: "#b84a0b",
+  woody: "#6e3f16",
+  "fresh spicy": "#659e1c",
+  aromatic: "#2f806b",
+  "warm spicy": "#c73d08",
+  fresh: "#69999c",
+  smoky: "#615661",
+  balsamic: "#75573b",
+  powdery: "#b8b0a8",
+  leather: "#734b3d",
+  rum: "#8f2511",
+  tobacco: "#876022",
+  sweet: "#b82e3f",
+  vanilla: "#b8bc93",
+  animalic: "#634121",
+  iris: "#7c6d8e",
+  earthy: "#4f4232",
+  violet: "#7c14b5",
+  floral: "#ba4c6a",
+  green: "#27631d",
+  fruity: "#d4411e",
+  metallic: "#64747d",
+  musky: "#aea4b0",
   cinnamon: "#b65f32",
-  woody: "#765442",
-  sweet: "#a94e76",
-  tobacco: "#5b3c2c",
-  fruity: "#a74863",
-  amber: "#b8752f",
-  aromatic: "#47644b",
-  vanilla: "#92754d",
-  "fresh spicy": "#367b76",
-  citrus: "#a38a32",
-  floral: "#a65478",
-  "white floral": "#8e7188",
-  green: "#587746",
+  "white floral": "#a58da0",
   aquatic: "#39788b",
   marine: "#306d7e",
-  musky: "#746879",
-  powdery: "#947f8d",
-  leather: "#674638",
-  smoky: "#554d49",
-  earthy: "#75613e",
   mossy: "#53633e",
   coffee: "#64412f",
   chocolate: "#67402f",
@@ -28,20 +35,44 @@ const ACCORD_COLORS = {
   mineral: "#687782",
   herbal: "#55724e",
   rose: "#a5465a",
-  iris: "#77628a",
   lavender: "#76628e",
   patchouli: "#566344",
-  balsamic: "#79563d",
-  animalic: "#70523f",
   conifer: "#3f6845",
-  fresh: "#5a9995",
+  "soft spicy": "#c08d58",
+  caramel: "#c48423",
+  ozonic: "#7fa7b5",
+  aldehydic: "#9fb0b8",
+  tropical: "#d99b26",
+  nutty: "#8a6239",
+  honey: "#c9962b",
+  lactonic: "#c9c2b6",
+  oud: "#4f3222",
+  whiskey: "#b38b2d",
+  coconut: "#e6dfce",
 };
 
 export function getAccordColor(name) {
   const key = String(name || "").toLowerCase().trim();
   if (ACCORD_COLORS[key]) return ACCORD_COLORS[key];
   const hue = [...key].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360;
-  return `hsl(${hue} 34% 37%)`;
+  return `hsl(${hue} 34% 40%)`;
+}
+
+/**
+ * Returns high-contrast readable text color (#161614 or #ffffff)
+ * for any hex accord bar background using relative luminance.
+ */
+export function getAccordTextColor(color) {
+  const hex = String(color || "").trim().replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return "#f4efe6";
+
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const toLinear = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+
+  return luminance > 0.36 ? "#161614" : "#f7f5f0";
 }
 
 export function getRawAccordWeight(accordItem) {
@@ -53,15 +84,17 @@ export function getRawAccordWeight(accordItem) {
 }
 
 /**
- * Shared accord normalization, sorting, and proportional bar width calculation
- * used identically by both the Admin live bar preview and storefront MainAccords.
+ * Shared accord normalization, sorting, centralized colour mapping, and proportional
+ * bar width calculation used identically by both the Admin live bar preview and
+ * storefront MainAccords.
  *
  * Rules:
+ * - Same accord name ALWAYS resolves to the same centralized colour across all perfumes.
  * - Equal weights ALWAYS produce identical bar widths regardless of list position.
  * - Sorted descending by weight (stable sort preserves original order on ties).
  * - Width = clamp((weight / maxWeight) * 100, minWidth, 100).
  */
-export function prepareAccordBars(accords = [], { minWidth = 24 } = {}) {
+export function prepareAccordBars(accords = [], { minWidth = 28 } = {}) {
   if (!Array.isArray(accords) || accords.length === 0) return [];
 
   const items = accords
@@ -69,15 +102,14 @@ export function prepareAccordBars(accords = [], { minWidth = 24 } = {}) {
       const name = typeof accordItem === "string" ? accordItem.trim() : String(accordItem?.name || "").trim();
       if (!name) return null;
 
-      const color =
-        typeof accordItem === "object" && accordItem?.color
-          ? accordItem.color
-          : getAccordColor(name);
-
+      // Always resolve from the centralized colour map so the same accord is identical everywhere
+      const color = getAccordColor(name);
+      const textColor = getAccordTextColor(color);
       const rawWeight = getRawAccordWeight(accordItem);
       return {
         name,
         color,
+        textColor,
         rawWeight,
         originalIndex,
       };
@@ -93,8 +125,9 @@ export function prepareAccordBars(accords = [], { minWidth = 24 } = {}) {
     return items.map((item, idx) => ({
       name: item.name,
       color: item.color,
+      textColor: item.textColor,
       weight: null,
-      widthPercent: Math.max(minWidth, 100 - idx * 10),
+      widthPercent: Math.max(minWidth, 100 - idx * 8),
     }));
   }
 
@@ -110,6 +143,7 @@ export function prepareAccordBars(accords = [], { minWidth = 24 } = {}) {
   return normalized.map((item) => ({
     name: item.name,
     color: item.color,
+    textColor: item.textColor,
     weight: item.weight,
     widthPercent:
       maxWeight > 0
