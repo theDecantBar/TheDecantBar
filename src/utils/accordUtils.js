@@ -51,6 +51,17 @@ export const ACCORD_COLORS = {
   coconut: "#e6dfce",
 };
 
+export function normalizeHexColor(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return null;
+}
+
 export function getAccordColor(name) {
   const key = String(name || "").toLowerCase().trim();
   if (ACCORD_COLORS[key]) return ACCORD_COLORS[key];
@@ -84,12 +95,13 @@ export function getRawAccordWeight(accordItem) {
 }
 
 /**
- * Shared accord normalization, sorting, centralized colour mapping, and proportional
+ * Shared accord normalization, sorting, colour resolution, and proportional
  * bar width calculation used identically by both the Admin live bar preview and
  * storefront MainAccords.
  *
  * Rules:
- * - Same accord name ALWAYS resolves to the same centralized colour across all perfumes.
+ * - Preserves any valid custom colour saved by the admin for that accord.
+ * - Falls back to the centralized colour map only when no valid colour is saved.
  * - Equal weights ALWAYS produce identical bar widths regardless of list position.
  * - Sorted descending by weight (stable sort preserves original order on ties).
  * - Width = clamp((weight / maxWeight) * 100, minWidth, 100).
@@ -102,8 +114,12 @@ export function prepareAccordBars(accords = [], { minWidth = 28 } = {}) {
       const name = typeof accordItem === "string" ? accordItem.trim() : String(accordItem?.name || "").trim();
       if (!name) return null;
 
-      // Always resolve from the centralized colour map so the same accord is identical everywhere
-      const color = getAccordColor(name);
+      // Respect any valid custom colour chosen by the admin; fall back to default only when missing
+      const customColor =
+        typeof accordItem === "object" && accordItem !== null
+          ? normalizeHexColor(accordItem.color)
+          : null;
+      const color = customColor || getAccordColor(name);
       const textColor = getAccordTextColor(color);
       const rawWeight = getRawAccordWeight(accordItem);
       return {

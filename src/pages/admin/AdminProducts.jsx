@@ -10,7 +10,7 @@ import {
   searchAdminNoteImages, saveAdminNoteImage, fetchAdminNotes,
 } from "../../services/adminApi";
 import { getPerfumeProfile, KNOWN_PERFUMES } from "../../data/perfumeNotes";
-import { getAccordColor, prepareAccordBars } from "../../utils/accordUtils";
+import { getAccordColor, normalizeHexColor, prepareAccordBars } from "../../utils/accordUtils";
 import { VARIANT_TYPES, normalizeVariantType, formatVariantLabel } from "../../utils/variantUtils";
 import {
   getNoteVisual,
@@ -208,7 +208,8 @@ function normalizeAccord(item, index = 0) {
     const name = String(item.name || item.title || "").trim();
     if (!name) return null;
     const percentage = typeof item.percentage === "number" ? item.percentage : 60;
-    return { name, percentage, color: getAccordColor(name) };
+    const savedColor = normalizeHexColor(item.color);
+    return { name, percentage, color: savedColor || getAccordColor(name) };
   }
   return null;
 }
@@ -813,17 +814,29 @@ function FragranceNameInput({ value, onChange, onSelectCatalogPerfume }) {
 function AccordRow({ accord, index, onChange, onRemove }) {
   const safeAccord = typeof accord === "object" && accord !== null
     ? accord
-    : { name: String(accord || ""), percentage: 60, color: "#c6a15b" };
+    : { name: String(accord || ""), percentage: 60, color: getAccordColor(accord) };
+  const resolvedColor = normalizeHexColor(safeAccord.color) || getAccordColor(safeAccord.name);
 
   return (
-    <div className="flex items-center gap-2.5 bg-[#171715] border border-white/5 p-2.5 rounded-xl transition-all duration-200">
-      <input
-        type="color"
-        value={safeAccord.color || "#c6a15b"}
-        onChange={(e) => onChange(index, "color", e.target.value)}
-        className="w-7 h-7 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
-        title="Accord bar colour"
-      />
+    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 bg-[#171715] border border-white/5 p-2.5 rounded-xl transition-all duration-200">
+      <div className="flex items-center gap-1.5 shrink-0">
+        <input
+          type="color"
+          value={resolvedColor}
+          onChange={(e) => onChange(index, "color", e.target.value.toLowerCase())}
+          className="w-7 h-7 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
+          title="Accord bar colour"
+        />
+        <input
+          type="text"
+          value={safeAccord.color ?? resolvedColor}
+          onChange={(e) => onChange(index, "color", e.target.value)}
+          placeholder="#705044"
+          aria-label="Accord hex colour"
+          maxLength={7}
+          className="w-[74px] bg-[#11110f] border border-white/15 px-1.5 py-1 text-[10px] font-mono text-[#c5c1b9] focus:border-[#c6a15b] focus:outline-none rounded-md"
+        />
+      </div>
       <input
         type="text"
         value={safeAccord.name || ""}
@@ -2344,23 +2357,36 @@ function ProductModal({ product, onClose, onSave, token, existingBrands = [] }) 
                   </span>
                 </div>
                 <div className="space-y-1.5 max-w-lg">
-                  {prepareAccordBars(accords, { minWidth: 24 }).map((a, idx) => (
-                    <div
-                      key={`${a.name}-${idx}`}
-                      className="h-6 rounded-lg flex items-center justify-between px-2.5 border border-white/5 shadow-sm transition-all duration-300"
-                      style={{
-                        backgroundColor: a.color || "#c6a15b",
-                        width: `${a.widthPercent}%`,
-                      }}
-                    >
-                      <span className="text-[11px] font-medium text-white/95 capitalize drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] truncate">
-                        {a.name}
-                      </span>
-                      <span className="text-[10px] font-mono font-bold text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] ml-2 shrink-0">
-                        {a.weight ?? 50} wt
-                      </span>
-                    </div>
-                  ))}
+                  {prepareAccordBars(accords, { minWidth: 24 }).map((a, idx) => {
+                    const isLightText = a.textColor === "#f7f5f0";
+                    return (
+                      <div
+                        key={`${a.name}-${idx}`}
+                        className="h-6 rounded-lg flex items-center justify-between px-2.5 border border-white/5 shadow-sm transition-all duration-300"
+                        style={{
+                          backgroundColor: a.color,
+                          width: `${a.widthPercent}%`,
+                        }}
+                      >
+                        <span
+                          className={`text-[11px] font-medium capitalize truncate ${
+                            isLightText ? "drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]" : ""
+                          }`}
+                          style={{ color: a.textColor }}
+                        >
+                          {a.name}
+                        </span>
+                        <span
+                          className={`text-[10px] font-mono font-bold ml-2 shrink-0 ${
+                            isLightText ? "drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]" : ""
+                          }`}
+                          style={{ color: a.textColor }}
+                        >
+                          {a.weight ?? 50} wt
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
