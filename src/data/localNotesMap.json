@@ -9,7 +9,7 @@
   "clove": "/images/notes/cloves.png",
   "cacao": "/images/notes/cocoa.png",
   "tonka bean": "/images/notes/tonka_bean.png",
-  "vanilla": "/images/notes/vanilla.png",
+  "vanilla": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/vanilla_1798539249005.jpg",
   "dried fruits": "/images/notes/dried_fruits.jpg",
   "cedarwood": "/images/notes/cedarwood.jpg",
   "cumin": "/images/notes/cumin.svg",
@@ -228,7 +228,7 @@
   "yuzu": "/images/notes/yuzu.jpg",
   "citron": "/images/notes/citron.png",
   "crisp apple": "/images/notes/apple.jpg",
-  "strawberry": "/images/notes/strawberry.jpg",
+  "strawberry": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/strawberry_1798539019479.jpg",
   "cherry": "/images/notes/cherry.jpg",
   "coconut": "/images/notes/coconut.png",
   "fig": "/images/notes/fig.jpg",
@@ -245,7 +245,7 @@
   "lily of the valley": "/images/notes/lily_of_the_valley.jpg",
   "ylang ylang": "/images/notes/ylang_ylang.jpg",
   "orris": "/images/notes/orris_root.png",
-  "peony": "/images/notes/peony.jpg",
+  "peony": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/peony_1798538597330.jpg",
   "gardenia": "/images/notes/gardenia.jpg",
   "white floral": "/images/notes/white_flowers.jpg",
   "white cedar": "/images/notes/cedar.jpg",
@@ -309,5 +309,9 @@
   "pine needles": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/pine_needles_1798485792940.jpg",
   "carrot seeds": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/carrot_seeds_1798485867633.jpg",
   "white suede": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/white_suede_1798485938366.jpg",
-  "vanilla absolute": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/vanilla_absolute_1798485971498.jpg"
+  "vanilla absolute": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/vanilla_absolute_1798485971498.jpg",
+  "nectarine blossom": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/nectarine_blossom_1798538865309.jpg",
+  "marshmallow": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/marshmallow_1798538993615.jpg",
+  "whipped cream": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/whipped_cream_1798539119978.jpg",
+  "sugar": "https://vrljruxxafskcsyowvrh.supabase.co/storage/v1/object/public/perfumes/notes/sugar_1798539194423.jpg"
 }
