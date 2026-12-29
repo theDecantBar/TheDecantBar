@@ -24,6 +24,8 @@ import {
   addProductToAdminDiscoverySet,
   removeProductFromAdminDiscoverySet,
   reorderAdminDiscoverySetProducts,
+  fetchDiscoverySetsStatus,
+  updateAdminDiscoverySetsStatus,
 } from "../../services/discoverySetApi";
 
 const SELECTION_TYPES = [
@@ -55,6 +57,8 @@ function parseAllowedInput(raw) {
 export default function AdminDiscoverySets() {
   const { token } = useAuth();
   const [sets, setSets] = useState([]);
+  const [storefrontStatus, setStorefrontStatus] = useState("coming_soon");
+  const [statusSaving, setStatusSaving] = useState(false);
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
@@ -79,13 +83,15 @@ export default function AdminDiscoverySets() {
     let active = true;
     async function load() {
       try {
-        const [setsData, productsData] = await Promise.all([
+        const [setsData, productsData, statusData] = await Promise.all([
           fetchAdminDiscoverySets(token),
           fetchAdminProducts(token),
+          fetchDiscoverySetsStatus(),
         ]);
         if (!active) return;
         setSets(Array.isArray(setsData) ? setsData : []);
         setCatalogProducts(Array.isArray(productsData) ? productsData : []);
+        if (statusData?.status) setStorefrontStatus(statusData.status);
       } catch (err) {
         if (active) showToast("error", err.message || "Failed to load discovery sets.");
       } finally {
@@ -126,6 +132,20 @@ export default function AdminDiscoverySets() {
       showToast("success", `"${set.name}" is now ${res.discoverySet.is_active ? "active" : "inactive"}.`);
     } catch (err) {
       showToast("error", err.message || "Failed to update status.");
+    }
+  };
+
+  const handleStorefrontStatusChange = async (nextStatus) => {
+    if (statusSaving || nextStatus === storefrontStatus) return;
+    setStatusSaving(true);
+    try {
+      const res = await updateAdminDiscoverySetsStatus(token, nextStatus);
+      setStorefrontStatus(res.status);
+      showToast("success", res.message || "Storefront status updated.");
+    } catch (err) {
+      showToast("error", err.message || "Failed to update storefront status.");
+    } finally {
+      setStatusSaving(false);
     }
   };
 
@@ -204,17 +224,51 @@ export default function AdminDiscoverySets() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditingSet(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#c6a15b] bg-[#c6a15b] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#11110f] hover:bg-[#d8c08a] transition cursor-pointer self-start"
-        >
-          <Plus size={15} />
-          New Discovery Set
-        </button>
+        <div className="flex flex-wrap items-center gap-3 self-start">
+          {/* Global Storefront Mode Toggle */}
+          <div
+            role="group"
+            aria-label="Discovery Sets storefront mode"
+            className="inline-flex items-center rounded-xl border border-white/10 bg-[#171715] p-1"
+          >
+            <button
+              type="button"
+              disabled={statusSaving}
+              onClick={() => handleStorefrontStatusChange("coming_soon")}
+              className={`rounded-lg px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition cursor-pointer disabled:opacity-60 ${
+                storefrontStatus === "coming_soon"
+                  ? "bg-[#c6a15b]/20 text-[#e6d19a] border border-[#c6a15b]/45"
+                  : "text-[#8e8a82] hover:text-[#f4efe6] border border-transparent"
+              }`}
+            >
+              Coming Soon
+            </button>
+            <button
+              type="button"
+              disabled={statusSaving}
+              onClick={() => handleStorefrontStatusChange("active")}
+              className={`rounded-lg px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition cursor-pointer disabled:opacity-60 ${
+                storefrontStatus === "active"
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                  : "text-[#8e8a82] hover:text-[#f4efe6] border border-transparent"
+              }`}
+            >
+              Active
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingSet(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#c6a15b] bg-[#c6a15b] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#11110f] hover:bg-[#d8c08a] transition cursor-pointer"
+          >
+            <Plus size={15} />
+            New Discovery Set
+          </button>
+        </div>
       </div>
 
       {/* Feedback Banner */}

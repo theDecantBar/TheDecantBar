@@ -4,19 +4,26 @@ import { ArrowRight } from "lucide-react";
 import Container from "../ui/Container";
 import MobileAutoSlider from "../ui/MobileAutoSlider";
 import DiscoverySetCard from "../discovery/DiscoverySetCard";
-import { fetchDiscoverySets } from "../../services/discoverySetApi";
+import { fetchDiscoverySets, fetchDiscoverySetsStatus } from "../../services/discoverySetApi";
 
 export default function DiscoverySetsSection() {
   const [sets, setSets] = useState([]);
+  const [comingSoon, setComingSoon] = useState(true);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     async function load() {
       try {
-        const data = await fetchDiscoverySets();
+        const [data, statusInfo] = await Promise.all([
+          fetchDiscoverySets(),
+          fetchDiscoverySetsStatus(),
+        ]);
         if (active && Array.isArray(data)) {
           setSets(data);
+        }
+        if (active && statusInfo) {
+          setComingSoon(Boolean(statusInfo.comingSoon));
         }
       } catch (err) {
         console.error("Failed to load discovery sets for home:", err);
@@ -69,9 +76,15 @@ export default function DiscoverySetsSection() {
             </p>
             <h2
               id="home-discovery-sets-heading"
-              className="font-display text-3xl sm:text-5xl text-[#f4efe6]"
+              className="font-display text-3xl sm:text-5xl text-[#f4efe6] flex flex-wrap items-center gap-3"
             >
-              Discovery Sets
+              <span>Discovery Sets</span>
+              {comingSoon && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c6a15b]/50 bg-[#c6a15b]/10 px-3 py-1 font-sans text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e6d19a]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#c6a15b] animate-pulse" />
+                  Coming Soon
+                </span>
+              )}
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-[#8e8a82] max-w-xl">
               Explore 3 to 8 authentic decants curated together—ideal for comparing houses on skin before buying a full bottle.
@@ -95,7 +108,7 @@ export default function DiscoverySetsSection() {
             ariaLabel="Discovery sets carousel"
             intervalMs={4600}
             arrowTopClass="top-[32%] -translate-y-1/2"
-            renderItem={(set) => <DiscoverySetCard set={set} compact />}
+            renderItem={(set) => <DiscoverySetCard set={set} compact comingSoon={comingSoon} />}
           />
 
           <div className="mt-5">
@@ -112,7 +125,7 @@ export default function DiscoverySetsSection() {
         {/* Desktop Staging Grid */}
         <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 staging-grid items-stretch">
           {desktopSets.map((set) => (
-            <DiscoverySetCard key={set.id} set={set} />
+            <DiscoverySetCard key={set.id} set={set} comingSoon={comingSoon} />
           ))}
         </div>
 

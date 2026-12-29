@@ -22,6 +22,20 @@ async function parseAdminRes(res, fallbackMessage) {
 
 // ─── Public Storefront APIs ───────────────────────────────────────────────────
 
+export async function fetchDiscoverySetsStatus() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/discovery-sets/status`);
+    if (!res.ok) {
+      return { status: "coming_soon", comingSoon: true };
+    }
+    const data = await res.json();
+    const status = data?.status === "active" ? "active" : "coming_soon";
+    return { status, comingSoon: status === "coming_soon" };
+  } catch {
+    return { status: "coming_soon", comingSoon: true };
+  }
+}
+
 export async function fetchDiscoverySets() {
   const res = await fetch(`${API_BASE_URL}/discovery-sets`);
   return parseAdminRes(res, "Failed to load discovery sets");
@@ -188,4 +202,13 @@ export async function deleteOptionSizePrice(token, setId, optionId, pricingId) {
     headers: authHeaders(token),
   });
   return parseAdminRes(res, "Failed to remove size variant");
+}
+
+export async function updateAdminDiscoverySetsStatus(token, status) {
+  const res = await fetch(`${API_BASE_URL}/admin/discovery-sets/storefront-status`, {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: JSON.stringify({ status }),
+  });
+  return parseAdminRes(res, "Failed to update Discovery Sets storefront status");
 }

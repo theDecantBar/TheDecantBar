@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Layers } from "lucide-react";
+import { ArrowRight, Clock, Layers } from "lucide-react";
 
 /**
  * Format selection rule summary cleanly for discovery set badges.
@@ -130,7 +130,7 @@ function DynamicBottleShowcase({ set, products, reduceMotion }) {
 /**
  * Editorial Discovery Set card shared across Homepage carousel/grid and /discovery-sets.
  */
-export default function DiscoverySetCard({ set, compact = false }) {
+export default function DiscoverySetCard({ set, compact = false, comingSoon = false }) {
   const reduceMotion = useReducedMotion();
   const products = Array.isArray(set?.products) ? set.products : [];
   const productCount = set?.product_count || products.length;
@@ -138,19 +138,27 @@ export default function DiscoverySetCard({ set, compact = false }) {
   const previewNames = products.slice(0, compact ? 2 : 3);
   const remainingCount = Math.max(0, products.length - previewNames.length);
 
-  return (
-    <Link
-      to={`/discovery-sets/${set.slug}`}
-      className="staging-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#c6a15b]/40 bg-[#161512] ring-1 ring-inset ring-[#c6a15b]/15 shadow-[0_12px_34px_rgba(0,0,0,0.5)] transition-all duration-300 hover:-translate-y-1 hover:border-[#c6a15b]/85 hover:ring-[#c6a15b]/35 hover:shadow-[0_20px_48px_rgba(0,0,0,0.65),0_0_24px_rgba(198,161,91,0.18)]"
-    >
+  const cardClassName = comingSoon
+    ? "staging-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#c6a15b]/35 bg-[#161512] ring-1 ring-inset ring-[#c6a15b]/10 shadow-[0_12px_34px_rgba(0,0,0,0.48)] transition-all duration-300 select-none"
+    : "staging-card group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#c6a15b]/40 bg-[#161512] ring-1 ring-inset ring-[#c6a15b]/15 shadow-[0_12px_34px_rgba(0,0,0,0.5)] transition-all duration-300 hover:-translate-y-1 hover:border-[#c6a15b]/85 hover:ring-[#c6a15b]/35 hover:shadow-[0_20px_48px_rgba(0,0,0,0.65),0_0_24px_rgba(198,161,91,0.18)]";
+
+  const cardInner = (
+    <>
       {/* Visual Stage */}
       <div className="relative aspect-[3/2] overflow-hidden border-b border-[#c6a15b]/20">
-        <DynamicBottleShowcase set={set} products={products} reduceMotion={reduceMotion} />
+        <DynamicBottleShowcase set={set} products={products} reduceMotion={reduceMotion || comingSoon} />
 
-        {/* Rule Badge */}
-        <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#c6a15b]/35 bg-[#0f0e0c]/85 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d8c08a] backdrop-blur-md">
-          <span>{formatRuleSummary(set)}</span>
-        </div>
+        {/* Rule Badge or Coming Soon Badge */}
+        {comingSoon ? (
+          <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#c6a15b]/60 bg-[#0f0e0c]/90 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#e6d19a] shadow-[0_4px_16px_rgba(0,0,0,0.5)] backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#c6a15b] animate-pulse" />
+            <span>Coming Soon</span>
+          </div>
+        ) : (
+          <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#c6a15b]/35 bg-[#0f0e0c]/85 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d8c08a] backdrop-blur-md">
+            <span>{formatRuleSummary(set)}</span>
+          </div>
+        )}
 
         {/* Bottle Count Pill */}
         {productCount > 0 && (
@@ -162,7 +170,11 @@ export default function DiscoverySetCard({ set, compact = false }) {
 
       {/* Content */}
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <h2 className="font-display text-lg sm:text-xl text-[#f4efe6] tracking-tight transition-colors group-hover:text-[#d8c08a]">
+        <h2
+          className={`font-display text-lg sm:text-xl text-[#f4efe6] tracking-tight ${
+            comingSoon ? "" : "transition-colors group-hover:text-[#d8c08a]"
+          }`}
+        >
           {set.name}
         </h2>
 
@@ -192,9 +204,13 @@ export default function DiscoverySetCard({ set, compact = false }) {
         )}
 
         {/* Footer Price + Action */}
-        <div className="mt-auto flex items-center justify-between border-t border-[#c6a15b]/20 pt-4">
-          <div>
-            {startingPrice > 0 ? (
+        <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-[#c6a15b]/20 pt-3.5">
+          <div className="shrink-0 min-w-0">
+            {comingSoon ? (
+              <p className="whitespace-nowrap text-[9.5px] font-medium uppercase tracking-[0.11em] text-[#a8a093]">
+                Launching Soon
+              </p>
+            ) : startingPrice > 0 ? (
               <div>
                 <p className="text-[10px] uppercase tracking-[0.16em] text-[#8d8476]">
                   Starts from
@@ -208,15 +224,41 @@ export default function DiscoverySetCard({ set, compact = false }) {
             )}
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-2xl border border-[#c6a15b]/35 bg-[#c6a15b]/10 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d8c08a] transition-all duration-300 group-hover:border-[#c6a15b] group-hover:bg-[#c6a15b] group-hover:text-[#11110f]">
-            Explore Set
-            <ArrowRight
-              size={12}
-              className="transition-transform duration-300 group-hover:translate-x-0.5"
-            />
-          </span>
+          {comingSoon ? (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="inline-flex h-6.5 max-w-full min-w-0 cursor-not-allowed items-center justify-center gap-1 rounded-full border border-[#c6a15b]/30 bg-[#12110f] px-2.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#d8c08a]/90 transition-colors duration-200 hover:border-[#c6a15b]/50 hover:bg-[#191713]"
+            >
+              <Clock size={10} className="shrink-0 text-[#c6a15b]/90" />
+              <span className="whitespace-nowrap">Coming Soon</span>
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-2xl border border-[#c6a15b]/35 bg-[#c6a15b]/10 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d8c08a] transition-all duration-300 group-hover:border-[#c6a15b] group-hover:bg-[#c6a15b] group-hover:text-[#11110f]">
+              Explore Set
+              <ArrowRight
+                size={12}
+                className="transition-transform duration-300 group-hover:translate-x-0.5"
+              />
+            </span>
+          )}
         </div>
       </div>
+    </>
+  );
+
+  if (comingSoon) {
+    return (
+      <div aria-disabled="true" className={cardClassName}>
+        {cardInner}
+      </div>
+    );
+  }
+
+  return (
+    <Link to={`/discovery-sets/${set.slug}`} className={cardClassName}>
+      {cardInner}
     </Link>
   );
 }

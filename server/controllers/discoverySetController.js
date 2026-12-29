@@ -1,5 +1,9 @@
 import pool from "../config/db.js";
 import { uploadPerfumeImage } from "../services/supabaseStorage.js";
+import {
+  getDiscoverySetsStatus,
+  setDiscoverySetsStatus,
+} from "../services/discoverySetsStatusService.js";
 
 const VALID_SELECTION_TYPES = new Set(["fixed", "choose_any", "all", "multiple"]);
 
@@ -1398,5 +1402,38 @@ export const deleteDiscoverySetOptionSizePrice = async (req, res) => {
   } catch (error) {
     console.error("Delete option size price error:", error);
     res.status(500).json({ message: "Failed to remove size variant." });
+  }
+};
+
+export const getDiscoverySetsStorefrontStatus = async (_req, res) => {
+  try {
+    const status = await getDiscoverySetsStatus();
+    res.json({
+      status,
+      comingSoon: status === "coming_soon",
+    });
+  } catch (error) {
+    console.error("Get discovery sets status error:", error);
+    res.status(500).json({ message: "Failed to retrieve discovery sets storefront status." });
+  }
+};
+
+export const updateDiscoverySetsStorefrontStatus = async (req, res) => {
+  try {
+    const status = await setDiscoverySetsStatus(req.body?.status);
+    res.json({
+      status,
+      comingSoon: status === "coming_soon",
+      message:
+        status === "coming_soon"
+          ? "Discovery Sets storefront is now set to Coming Soon."
+          : "Discovery Sets storefront is now Active.",
+    });
+  } catch (error) {
+    if (error?.status === 400) {
+      return res.status(400).json({ message: error.message });
+    }
+    console.error("Update discovery sets status error:", error);
+    res.status(500).json({ message: "Failed to update discovery sets storefront status." });
   }
 };
