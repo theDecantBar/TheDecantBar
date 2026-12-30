@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
-import { Package } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Package } from "lucide-react";
 import Container from "../components/ui/Container";
 import ProductCard from "../components/products/ProductCard";
 import { getRetailPacks } from "../services/api";
+
+const SCROLL_EDGE_TOLERANCE_PX = 2;
 
 export default function RetailPacks() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const trackRef = useRef(null);
 
   useEffect(() => {
     document.title = "Retail Packs (100ml Full Bottles) — The Decant Bar";
@@ -27,6 +33,64 @@ export default function RetailPacks() {
       active = false;
     };
   }, []);
+
+  const updateScrollState = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+
+    const maxScrollLeft = track.scrollWidth - track.clientWidth;
+    setCanScrollLeft(track.scrollLeft > SCROLL_EDGE_TOLERANCE_PX);
+    setCanScrollRight(maxScrollLeft - track.scrollLeft > SCROLL_EDGE_TOLERANCE_PX);
+  }, []);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || products.length === 0) {
+      return undefined;
+    }
+
+    const rafId = window.requestAnimationFrame(updateScrollState);
+    window.addEventListener("resize", updateScrollState);
+
+    let resizeObserver;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(updateScrollState);
+      resizeObserver.observe(track);
+    }
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", updateScrollState);
+      resizeObserver?.disconnect();
+    };
+  }, [products, updateScrollState]);
+
+  const scrollByOneCard = (direction) => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const firstCard = track.firstElementChild;
+    const gapPx = 20; // gap-5 = 1.25rem = 20px
+    const step = firstCard
+      ? firstCard.getBoundingClientRect().width + gapPx
+      : Math.max(track.clientWidth * 0.85, 280);
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    track.scrollBy({
+      left: direction * step,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  };
+
+  const arrowBaseClass =
+    "z-20 flex shrink-0 items-center justify-center rounded-full border border-[#c6a15b]/55 bg-[#11110f]/90 text-[#f4efe6] shadow-[0_6px_18px_rgba(0,0,0,0.65)] backdrop-blur-md transition-all duration-200 cursor-pointer active:scale-95 hover:border-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f] disabled:cursor-not-allowed disabled:opacity-30 disabled:border-white/15 disabled:bg-[#11110f]/75 disabled:text-[#8e8a82] disabled:hover:border-white/15 disabled:hover:bg-[#11110f]/75 disabled:hover:text-[#8e8a82] disabled:active:scale-100";
 
   return (
     <div className="min-h-screen bg-[#11110f] text-[#f4efe6] overflow-x-clip">
@@ -74,12 +138,50 @@ export default function RetailPacks() {
           </div>
         )}
 
-        {/* Retail Packs Grid */}
+        {/* Arrow-Based Retail Packs Carousel (No Scrollbar) */}
         {!loading && !error && products.length > 0 && (
-          <div className="staging-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-stretch">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
+          <div
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Retail packs carousel"
+            className="relative"
+          >
+            <button
+              type="button"
+              onClick={() => scrollByOneCard(-1)}
+              disabled={!canScrollLeft}
+              aria-label="Previous retail pack"
+              className={`${arrowBaseClass} absolute left-1 sm:-left-4 lg:-left-5 top-[34%] sm:top-[38%] -translate-y-1/2 h-9 w-9 sm:h-10 sm:w-10`}
+            >
+              <ChevronLeft size={18} strokeWidth={2} />
+            </button>
+
+            <div
+              ref={trackRef}
+              onScroll={updateScrollState}
+              className="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-stretch"
+            >
+              {products.map((product) => (
+                <div
+                  key={product.id}
+                  className="w-full sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-40px)/3)] xl:w-[calc((100%-60px)/4)] shrink-0 snap-start flex flex-col"
+                >
+                  <div className="flex-1 flex flex-col">
+                    <ProductCard product={product} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollByOneCard(1)}
+              disabled={!canScrollRight}
+              aria-label="Next retail pack"
+              className={`${arrowBaseClass} absolute right-1 sm:-right-4 lg:-right-5 top-[34%] sm:top-[38%] -translate-y-1/2 h-9 w-9 sm:h-10 sm:w-10`}
+            >
+              <ChevronRight size={18} strokeWidth={2} />
+            </button>
           </div>
         )}
       </Container>

@@ -1172,6 +1172,21 @@ export default function Checkout() {
                     </p>
                   )}
                 </div>
+
+                {/* Delivery Estimate Notice */}
+                <div className="flex items-start gap-3 rounded-2xl border border-[#c6a15b]/25 bg-[#c6a15b]/[0.06] px-4 py-3.5">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#c6a15b]/30 bg-[#c6a15b]/10 text-[#c6a15b]">
+                    <Truck size={15} strokeWidth={1.8} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold tracking-wide text-[#e6d5b2]">
+                      Estimated Delivery: 4–5 Working Days
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#a8a093]">
+                      Your order will be delivered within 4–5 working days.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
