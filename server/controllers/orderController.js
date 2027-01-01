@@ -11,6 +11,11 @@ import {
 import crypto from "node:crypto";
 import { blockDisabledOnlinePayments } from "../config/paymentAvailability.js";
 import { getOffersConfig } from "../services/offersService.js";
+import {
+  evaluatePromoCode,
+  incrementPromoUsage,
+  normalizePromoCode,
+} from "../services/promoService.js";
 import { formatVariantLabel, normalizeVariantType } from "../utils/variantUtils.js";
 import { validateDiscoverySetCartItem } from "./discoverySetController.js";
 import {
@@ -60,7 +65,11 @@ async function availableStock(client, variantId, excludedOrderId = null) {
  * Never trust unit prices or totals provided by the frontend.
  * Queries database records directly for each variant and product.
  */
-async function validateAndCalculateCart(client, items) {
+async function validateAndCalculateCart(
+  client,
+  items,
+  { promoCode = "", userId = null, customerEmail = null } = {}
+) {
   if (!items || !Array.isArray(items) || items.length === 0) {
     throw new Error("Cart cannot be empty when creating an order.");
   }
@@ -206,13 +215,41 @@ async function validateAndCalculateCart(client, items) {
 
   const shippingFee =
     subtotal >= freeThreshold ? 0 : subtotal > 0 ? stdFee : 0;
-  const discountAmount =
+  let autoDiscountAmount =
     discActive && discPct > 0 && subtotal >= discMin
       ? Math.round(subtotal * (discPct / 100))
       : 0;
+  let promoDiscountAmount = 0;
+  let appliedPromoCode = null;
+
+  const cleanPromo = normalizePromoCode(promoCode);
+  if (cleanPromo) {
+    const promoResult = await evaluatePromoCode(client, {
+      code: cleanPromo,
+      subtotal,
+      autoDiscount: autoDiscountAmount,
+      userId,
+      customerEmail,
+      lockForUpdate: true,
+    });
+    autoDiscountAmount = promoResult.autoDiscount;
+    promoDiscountAmount = promoResult.promoDiscount;
+    appliedPromoCode = promoResult.code;
+  }
+
+  const discountAmount = autoDiscountAmount + promoDiscountAmount;
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
 
-  return { validatedItems, subtotal, discountAmount, shippingFee, total };
+  return {
+    validatedItems,
+    subtotal,
+    autoDiscountAmount,
+    promoDiscountAmount,
+    promoCode: appliedPromoCode,
+    discountAmount,
+    shippingFee,
+    total,
+  };
 }
 
 /**
@@ -305,17 +342,19 @@ export const createCashfreeOrder = async (req, res) => {
       return res.status(400).json({ message: validation.error });
     }
     const customer = validation.validDetails;
-    const { items } = req.body;
+    const { items, promoCode } = req.body;
     if (!Array.isArray(items) || !items.length) {
       return res.status(400).json({ message: "Cart is empty." });
     }
 
+    const normalizedPromo = normalizePromoCode(promoCode);
     const paymentMode = cfConfig.paymentMode;
     const fingerprint = crypto
       .createHash("sha256")
       .update(
         JSON.stringify([
           customer,
+          normalizedPromo,
           items.map((i) => [
             i.variantId,
             i.productId || i.id,
@@ -348,7 +387,11 @@ export const createCashfreeOrder = async (req, res) => {
 
     let cart;
     try {
-      cart = await validateAndCalculateCart(client, items);
+      cart = await validateAndCalculateCart(client, items, {
+        promoCode: normalizedPromo,
+        userId: req.user.id,
+        customerEmail: customer.email,
+      });
     } catch (error) {
       await client.query("ROLLBACK");
       return res.status(400).json({ message: error.message });
@@ -360,13 +403,14 @@ export const createCashfreeOrder = async (req, res) => {
          order_number, user_id, customer_name, customer_email, customer_phone,
          shipping_address, city, state, pincode, order_notes,
          subtotal, shipping_fee, total_amount,
+         promo_code, promo_discount_amount,
          payment_method, payment_gateway, order_status, payment_status,
          checkout_key, payment_hold_until, payment_mode
        )
        VALUES (
-         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
+         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
          'Online (Cashfree)','cashfree','Awaiting payment','Pending',
-         $14,clock_timestamp() + interval '15 minutes',$15
+         $16,clock_timestamp() + interval '15 minutes',$17
        ) RETURNING *`,
       [
         reference,
@@ -382,6 +426,8 @@ export const createCashfreeOrder = async (req, res) => {
         cart.subtotal,
         cart.shippingFee,
         cart.total,
+        cart.promoCode,
+        cart.promoDiscountAmount || 0,
         fingerprint,
         paymentMode,
       ]
@@ -484,9 +530,11 @@ export const createCashfreeOrder = async (req, res) => {
       discountAmount: Math.max(
         0,
         Number(order.subtotal) +
-          Number(order.shipping_fee) -
-          Number(order.total_amount)
+        Number(order.shipping_fee) -
+        Number(order.total_amount)
       ),
+      promoCode: order.promo_code || null,
+      promoDiscountAmount: Number(order.promo_discount_amount || 0),
       shippingFee: Number(order.shipping_fee),
       total: Number(order.total_amount),
     });
@@ -511,9 +559,9 @@ export const createCashfreeOrder = async (req, res) => {
 export async function verifyPaymentAndCreateOrder(req, res) {
   const lookupId = String(
     req.body?.orderId ||
-      req.body?.cashfree_order_id ||
-      req.body?.orderNumber ||
-      ""
+    req.body?.cashfree_order_id ||
+    req.body?.orderNumber ||
+    ""
   ).trim();
 
   if (!lookupId) {
@@ -616,7 +664,7 @@ export async function verifyPaymentAndCreateOrder(req, res) {
         message: isCancelled
           ? `Payment was cancelled. Your order ${order.order_number} is saved and you can retry below.`
           : latest?.payment_message ||
-            `Payment failed. Your order ${order.order_number} is saved and you can retry below.`,
+          `Payment failed. Your order ${order.order_number} is saved and you can retry below.`,
       });
     }
 
@@ -762,7 +810,7 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
         if (
           !item.variantId ||
           (await availableStock(client, item.variantId, order.id)) <
-            item.quantity
+          item.quantity
         ) {
           stockAvailable = false;
         }
@@ -798,6 +846,10 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
          WHERE id = $3`,
         [order.order_status, cfPaymentId, order.id, order.payment_method, cfConfig.paymentMode]
       );
+
+      if (order.promo_code) {
+        await incrementPromoUsage(client, order.promo_code);
+      }
 
       await client.query(
         `UPDATE users SET address = COALESCE(address,$1), city = COALESCE(city,$2),
@@ -870,9 +922,11 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
         discountAmount: Math.max(
           0,
           Number(order.subtotal) +
-            Number(order.shipping_fee) -
-            Number(order.total_amount)
+          Number(order.shipping_fee) -
+          Number(order.total_amount)
         ),
+        promoCode: order.promo_code || null,
+        promoDiscountAmount: Number(order.promo_discount_amount || 0),
         shippingFee: order.shipping_fee,
         total: order.total_amount,
         status: order.order_status,
@@ -1130,7 +1184,7 @@ export async function checkAdminPayment(
     if (
       String(successPayment.payment_currency).toUpperCase() !== "INR" ||
       Math.round(Number(successPayment.payment_amount) * 100) !==
-        Math.round(Number(order.total_amount) * 100)
+      Math.round(Number(order.total_amount) * 100)
     ) {
       return res.status(409).json({
         message: "Payment details do not match. Contact Cashfree support.",

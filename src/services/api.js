@@ -4,6 +4,14 @@ const DEFAULT_PRODUCTS_CACHE_TTL_MS = 60_000;
 const productsCache = new Map();
 const inFlightRequests = new Map();
 
+export async function getFragranceNotes() {
+  const response = await fetch(`${API_BASE_URL}/products/notes`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load fragrance notes");
+  const notes = await response.json();
+  if (!Array.isArray(notes)) throw new Error("Unexpected fragrance notes response");
+  return notes;
+}
+
 function buildProductsQuery({ search, category, gender, weather } = {}) {
   const params = new URLSearchParams();
   if (search) params.set("search", search);

@@ -274,6 +274,55 @@ export async function updateAdminOffers(token, payload) {
   return res.json();
 }
 
+export async function fetchAdminPromoCodes(token) {
+  const res = await fetch("/api/admin/promo-codes", {
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to load promo codes");
+  }
+  return res.json();
+}
+
+export async function createAdminPromoCode(token, payload) {
+  const res = await fetch("/api/admin/promo-codes", {
+    method: "POST",
+    headers: getHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to create promo code");
+  }
+  return res.json();
+}
+
+export async function updateAdminPromoCode(token, id, payload) {
+  const res = await fetch(`/api/admin/promo-codes/${id}`, {
+    method: "PUT",
+    headers: getHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to update promo code");
+  }
+  return res.json();
+}
+
+export async function deleteAdminPromoCode(token, id) {
+  const res = await fetch(`/api/admin/promo-codes/${id}`, {
+    method: "DELETE",
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to delete promo code");
+  }
+  return res.json();
+}
+
 export async function initiateAdminOrderRefund(token, orderId, payload = {}) {
   const res = await fetch(`/api/admin/orders/${orderId}/refund`, {
     method: "POST",

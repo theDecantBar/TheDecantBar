@@ -1,10 +1,12 @@
-import { useState } from "react";
-import { getNoteVisual } from "../../data/fragranceNotesData";
+import { useEffect, useState } from "react";
+import { getNoteVisual, registerAllCustomNotes, getAvailableNoteOptions } from "../../data/fragranceNotesData";
+import { getFragranceNotes } from "../../services/api";
 
-function NoteCard({ noteName }) {
+function NoteCard({ noteName, savedImageUrl }) {
   const visual = getNoteVisual(noteName);
-  const [imageFailed, setImageFailed] = useState(false);
-  const showImage = Boolean(visual.imageUrl) && !imageFailed;
+  const imageUrl = savedImageUrl || visual.imageUrl;
+  const [failedUrl, setFailedUrl] = useState(null);
+  const showImage = Boolean(imageUrl) && failedUrl !== imageUrl;
 
   return (
     <div className="flex flex-col items-center group w-14 sm:w-16 text-center transition-transform duration-200 hover:-translate-y-0.5">
@@ -12,11 +14,11 @@ function NoteCard({ noteName }) {
       <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl overflow-hidden border border-white/15 bg-[#171715] flex items-center justify-center p-0.5 shadow-sm group-hover:border-[#c6a15b] group-hover:shadow-[0_0_8px_rgba(198,161,91,0.25)] transition-all">
         {showImage ? (
           <img
-            src={visual.imageUrl}
+            src={imageUrl}
             alt={noteName}
             loading="lazy"
             className="w-full h-full object-cover rounded-md"
-            onError={() => setImageFailed(true)}
+            onError={() => setFailedUrl(imageUrl)}
           />
         ) : null}
         {!showImage && (
@@ -40,6 +42,17 @@ export default function PerfumePyramid({
   baseNotes = [],
   vibe = ""
 }) {
+  const [savedImages, setSavedImages] = useState({});
+  useEffect(() => {
+    let active = true;
+    getFragranceNotes().then((notes) => {
+      if (active) {
+        registerAllCustomNotes(notes);
+        setSavedImages(Object.fromEntries(getAvailableNoteOptions().map((note) => [note.key, note.imageUrl])));
+      }
+    }).catch(() => { /* Bundled assets remain available offline. */ });
+    return () => { active = false; };
+  }, []);
   return (
     <div className="mt-6 border-t border-white/10 pt-5">
       {/* Section Header */}
@@ -74,7 +87,7 @@ export default function PerfumePyramid({
             </div>
             <div className="flex flex-wrap items-start justify-center gap-2.5 sm:gap-3.5">
               {topNotes.map((note) => (
-                <NoteCard key={note} noteName={note} />
+                <NoteCard key={note} noteName={note} savedImageUrl={savedImages[note.trim().toLowerCase()]} />
               ))}
             </div>
           </div>
@@ -92,7 +105,7 @@ export default function PerfumePyramid({
             </div>
             <div className="flex flex-wrap items-start justify-center gap-2.5 sm:gap-3.5">
               {middleNotes.map((note) => (
-                <NoteCard key={note} noteName={note} />
+                <NoteCard key={note} noteName={note} savedImageUrl={savedImages[note.trim().toLowerCase()]} />
               ))}
             </div>
           </div>
@@ -110,7 +123,7 @@ export default function PerfumePyramid({
             </div>
             <div className="flex flex-wrap items-start justify-center gap-2.5 sm:gap-3.5">
               {baseNotes.map((note) => (
-                <NoteCard key={note} noteName={note} />
+                <NoteCard key={note} noteName={note} savedImageUrl={savedImages[note.trim().toLowerCase()]} />
               ))}
             </div>
           </div>

@@ -186,9 +186,12 @@ export async function deletePerfumeImage(imageUrl) {
 /**
  * Uploads or downloads a fragrance note image to permanent storage (Supabase first, local disk fallback).
  */
-export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
+export async function uploadNoteImage({ buffer, url, filename, noteKey, mimeType }) {
   let fileBuffer = buffer;
   let ext = "jpg";
+  if (mimeType === "image/png") ext = "png";
+  else if (mimeType === "image/webp") ext = "webp";
+  else if (mimeType === "image/avif") ext = "avif";
 
   if (url && !fileBuffer) {
     const fetchRes = await fetch(url, {
@@ -203,6 +206,7 @@ export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
     const cType = fetchRes.headers.get("content-type") || "";
     if (cType.includes("png")) ext = "png";
     else if (cType.includes("webp")) ext = "webp";
+    else if (cType.includes("avif")) ext = "avif";
     else ext = "jpg";
 
     const arrBuf = await fetchRes.arrayBuffer();
@@ -258,7 +262,7 @@ export async function uploadNoteImage({ buffer, url, filename, noteKey }) {
     await fs.writeFile(localFilePath, fileBuffer);
   } catch (fsErr) {
     if (fsErr.code === "EROFS" || fsErr.code === "EACCES" || fsErr.code === "EPERM") {
-      throw new Error("Cloud storage upload failed and server filesystem is read-only.");
+      throw new Error("Cloud storage upload failed and server filesystem is read-only.", { cause: fsErr });
     }
     throw fsErr;
   }

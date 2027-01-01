@@ -14,6 +14,8 @@ import {
   AlertCircle,
   Loader2,
   MapPin,
+  Tag,
+  X,
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import AddressAutocompleteField from "../components/checkout/AddressAutocompleteField";
@@ -31,11 +33,11 @@ import {
   createCashfreeOrderApi,
   verifyPaymentAndPlaceOrder,
   retrySavedPayment,
+  validatePromoCodeApi,
 } from "../services/authApi";
 import {
   calculateShippingFee,
   calculateDiscount,
-  calculateOrderTotal,
 } from "../utils/shipping";
 
 import { openCashfreeCheckout, onlinePaymentsEnabled } from "../services/cashfreeCheckout";
@@ -71,6 +73,10 @@ export default function Checkout() {
   const [pinLookupStatus, setPinLookupStatus] = useState(null); // null | "loading" | "success" | "error"
   const [pinLocalities, setPinLocalities] = useState([]);
   const lastLookedUpPinRef = useRef("");
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState("");
 
   const fullNameRef = useRef(null);
   const phoneRef = useRef(null);
@@ -344,11 +350,83 @@ export default function Checkout() {
   const discountThreshold = Number(offers?.discountMinSubtotal ?? 999);
 
   const shippingFee = cartItems.length > 0 ? calculateShippingFee(cartSubtotal, offers) : 0;
-  const discountAmount = cartItems.length > 0 ? calculateDiscount(cartSubtotal, offers) : 0;
-  const finalTotal = cartItems.length > 0 ? calculateOrderTotal(cartSubtotal, offers) : 0;
+  const baseAutoDiscount = cartItems.length > 0 ? calculateDiscount(cartSubtotal, offers) : 0;
+  const discountAmount = appliedPromo ? Number(appliedPromo.autoDiscount ?? 0) : baseAutoDiscount;
+  const promoDiscountAmount = appliedPromo ? Number(appliedPromo.promoDiscount ?? 0) : 0;
+  const totalDiscountAmount = discountAmount + promoDiscountAmount;
+  const finalTotal =
+    cartItems.length > 0
+      ? Math.max(0, cartSubtotal - totalDiscountAmount + shippingFee)
+      : 0;
   const isFreeShipping = cartSubtotal >= freeShippingThreshold;
   const amountForFreeShipping = Math.max(0, freeShippingThreshold - cartSubtotal);
   const amountForDiscount = Math.max(0, discountThreshold - cartSubtotal);
+
+  const handleApplyPromo = async () => {
+    const cleanCode = promoInput.trim().toUpperCase();
+    if (!cleanCode) {
+      setPromoError("Please enter a promo code.");
+      return;
+    }
+    setPromoLoading(true);
+    setPromoError("");
+    try {
+      const res = await validatePromoCodeApi(
+        {
+          code: cleanCode,
+          subtotal: cartSubtotal,
+          email: formData.email.trim().toLowerCase(),
+        },
+        token
+      );
+      if (res?.promo) {
+        setAppliedPromo(res.promo);
+        setPromoInput(res.promo.code);
+        invalidatePendingOrder();
+      }
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(err.message || "Invalid or expired promo code.");
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput("");
+    setPromoError("");
+    invalidatePendingOrder();
+  };
+
+  useEffect(() => {
+    if (!appliedPromo?.code || cartSubtotal <= 0) return;
+    let active = true;
+    validatePromoCodeApi(
+      {
+        code: appliedPromo.code,
+        subtotal: cartSubtotal,
+        email: formData.email.trim().toLowerCase(),
+      },
+      token
+    )
+      .then((res) => {
+        if (active && res?.promo) {
+          setAppliedPromo(res.promo);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setAppliedPromo(null);
+          setPromoError(err.message || "Promo code no longer applies to this subtotal.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+    // Re-evaluate only when subtotal changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartSubtotal]);
 
   const buildAndShowCompletedOrder = useCallback(
     (verifiedOrder, fallbackCustomer = null) => {
@@ -370,7 +448,12 @@ export default function Checkout() {
         discountAmount:
           verifiedOrder.discountAmount !== undefined
             ? Number(verifiedOrder.discountAmount)
-            : discountAmount,
+            : totalDiscountAmount,
+        promoCode: verifiedOrder.promoCode || appliedPromo?.code || null,
+        promoDiscountAmount:
+          verifiedOrder.promoDiscountAmount !== undefined
+            ? Number(verifiedOrder.promoDiscountAmount)
+            : promoDiscountAmount,
         shippingFee:
           verifiedOrder.shippingFee !== undefined
             ? Number(verifiedOrder.shippingFee)
@@ -398,7 +481,16 @@ export default function Checkout() {
       clearCart();
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [cartItems, cartSubtotal, clearCart, discountAmount, finalTotal, shippingFee]
+    [
+      appliedPromo?.code,
+      cartItems,
+      cartSubtotal,
+      clearCart,
+      finalTotal,
+      promoDiscountAmount,
+      shippingFee,
+      totalDiscountAmount,
+    ]
   );
 
   const verifyCashfreeOrderOnBackend = useCallback(
@@ -417,7 +509,7 @@ export default function Checkout() {
           setPaymentVerificationPending(true);
           setErrorMessage(
             res.message ||
-              `Your payment for ${fallbackOrderNumber || cfOrderId} is still processing. Please check My orders shortly.`
+            `Your payment for ${fallbackOrderNumber || cfOrderId} is still processing. Please check My orders shortly.`
           );
           return;
         }
@@ -428,7 +520,7 @@ export default function Checkout() {
           setPaymentState("cancelled");
           setErrorMessage(
             verificationErr.message ||
-              `Payment was cancelled. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
+            `Payment was cancelled. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
           );
         } else if (statusFlag === "FAILED" || statusFlag === "EXPIRED") {
           setPaymentState("failed");
@@ -437,14 +529,13 @@ export default function Checkout() {
           }
           setErrorMessage(
             verificationErr.message ||
-              `Payment failed. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
+            `Payment failed. Your order ${fallbackOrderNumber || ""} is saved and you can retry below.`
           );
         } else {
           setPaymentState("verification_error");
           setPaymentVerificationPending(true);
           setErrorMessage(
-            `Payment was initiated, but confirmation could not be completed. Please check My orders for ${
-              fallbackOrderNumber || cfOrderId
+            `Payment was initiated, but confirmation could not be completed. Please check My orders for ${fallbackOrderNumber || cfOrderId
             } before attempting another payment.`
           );
         }
@@ -509,28 +600,28 @@ export default function Checkout() {
     const itemPayload = cartItems.map((item) =>
       item.itemType === "discovery_set"
         ? {
-            itemType: "discovery_set",
-            discoverySetId: item.discoverySetId,
-            optionId: item.optionId ?? null,
-            sizeId: item.sizeId ?? null,
-            selectedSizeMl: item.selectedSizeMl ?? null,
-            quantityOption: item.quantityOption,
-            selectedProductIds: item.selectedProductIds,
-            name: item.name,
-            quantity: item.quantity,
-            image_url: item.image_url,
-          }
+          itemType: "discovery_set",
+          discoverySetId: item.discoverySetId,
+          optionId: item.optionId ?? null,
+          sizeId: item.sizeId ?? null,
+          selectedSizeMl: item.selectedSizeMl ?? null,
+          quantityOption: item.quantityOption,
+          selectedProductIds: item.selectedProductIds,
+          name: item.name,
+          quantity: item.quantity,
+          image_url: item.image_url,
+        }
         : {
-            id: item.productId || item.id,
-            productId: item.productId || item.id,
-            variantId: item.variantId,
-            name: item.name,
-            size_ml: item.size_ml,
-            variant_type: item.variant_type,
-            price: item.price,
-            quantity: item.quantity,
-            image_url: item.image_url,
-          }
+          id: item.productId || item.id,
+          productId: item.productId || item.id,
+          variantId: item.variantId,
+          name: item.name,
+          size_ml: item.size_ml,
+          variant_type: item.variant_type,
+          price: item.price,
+          quantity: item.quantity,
+          image_url: item.image_url,
+        }
     );
 
     const cleanPayload = {
@@ -543,6 +634,7 @@ export default function Checkout() {
       pincode: formData.pincode.trim().replace(/\D/g, ""),
       orderNotes: formData.orderNotes.trim().slice(0, 300),
       paymentMethod: "online",
+      promoCode: appliedPromo?.code || "",
     };
 
     // -------------------------------------------------------------
@@ -712,7 +804,12 @@ export default function Checkout() {
             )}
             {Number(completedOrder.discountAmount) > 0 && (
               <div className="flex justify-between">
-                <span>Offer Discount:</span>
+                <span>
+                  {completedOrder.promoCode
+                    ? `Discounts (incl. ${completedOrder.promoCode})`
+                    : "Offer Discount"}
+                  :
+                </span>
                 <span className="text-[#c6a15b] font-semibold">
                   −₹{completedOrder.discountAmount}
                 </span>
@@ -754,11 +851,10 @@ export default function Checkout() {
             )}
             <Link
               to="/products"
-              className={`rounded-2xl w-full sm:w-auto inline-flex items-center justify-center gap-2 border px-6 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold transition ${
-                isAuthenticated
-                  ? "border-white/20 bg-transparent text-[#f4efe6] hover:bg-white/5"
-                  : "border-[#c6a15b] bg-[#c6a15b] text-[#11110f] hover:bg-[#d8c08a]"
-              }`}
+              className={`rounded-2xl w-full sm:w-auto inline-flex items-center justify-center gap-2 border px-6 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold transition ${isAuthenticated
+                ? "border-white/20 bg-transparent text-[#f4efe6] hover:bg-white/5"
+                : "border-[#c6a15b] bg-[#c6a15b] text-[#11110f] hover:bg-[#d8c08a]"
+                }`}
             >
               Discover More Fragrances
               <ArrowRight size={14} />
@@ -825,7 +921,7 @@ export default function Checkout() {
           </h1>
         </div>
 
-        
+
       </div>
 
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
@@ -898,11 +994,10 @@ export default function Checkout() {
                     onChange={handleChange}
                     onBlur={handleBlur}
                     placeholder="Enter your full name"
-                    className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                      touched.fullName && errors.fullName
-                        ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                        : "border-white/15 focus:border-[#c6a15b]"
-                    }`}
+                    className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${touched.fullName && errors.fullName
+                      ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
+                      : "border-white/15 focus:border-[#c6a15b]"
+                      }`}
                   />
                   {touched.fullName && errors.fullName && (
                     <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#d49a6a]">
@@ -919,11 +1014,10 @@ export default function Checkout() {
                     </label>
                     <div className="flex">
                       <span
-                        className={`inline-flex items-center px-3 rounded-l-xl border border-r-0 bg-white/5 text-xs font-mono text-[#c6a15b] select-none transition ${
-                          touched.phone && errors.phone
-                            ? "border-[#c89364]"
-                            : "border-white/15"
-                        }`}
+                        className={`inline-flex items-center px-3 rounded-l-xl border border-r-0 bg-white/5 text-xs font-mono text-[#c6a15b] select-none transition ${touched.phone && errors.phone
+                          ? "border-[#c89364]"
+                          : "border-white/15"
+                          }`}
                       >
                         +91
                       </span>
@@ -936,11 +1030,10 @@ export default function Checkout() {
                         onBlur={handleBlur}
                         maxLength={10}
                         placeholder="Enter 10-digit mobile number"
-                        className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                          touched.phone && errors.phone
-                            ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                            : "border-white/15 focus:border-[#c6a15b]"
-                        }`}
+                        className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${touched.phone && errors.phone
+                          ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
+                          : "border-white/15 focus:border-[#c6a15b]"
+                          }`}
                       />
                     </div>
                     {touched.phone && errors.phone && (
@@ -963,11 +1056,10 @@ export default function Checkout() {
                       onChange={handleChange}
                       onBlur={handleBlur}
                       placeholder="Enter your email address"
-                      className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                        touched.email && errors.email
-                          ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                          : "border-white/15 focus:border-[#c6a15b]"
-                      }`}
+                      className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${touched.email && errors.email
+                        ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
+                        : "border-white/15 focus:border-[#c6a15b]"
+                        }`}
                     />
                     {touched.email && errors.email && (
                       <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#d49a6a]">
@@ -999,11 +1091,10 @@ export default function Checkout() {
                     onChange={handleChange}
                     onBlur={handleBlur}
                     placeholder="Enter flat, house no., building, or street address"
-                    className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                      touched.address && errors.address
-                        ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                        : "border-white/15 focus:border-[#c6a15b]"
-                    }`}
+                    className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${touched.address && errors.address
+                      ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
+                      : "border-white/15 focus:border-[#c6a15b]"
+                      }`}
                   />
                   {touched.address && errors.address && (
                     <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#d49a6a]">
@@ -1033,11 +1124,10 @@ export default function Checkout() {
                         onChange={handleChange}
                         onBlur={handleBlur}
                         placeholder="Enter 6-digit PIN code"
-                        className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                          touched.pincode && errors.pincode
-                            ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                            : "border-white/15 focus:border-[#c6a15b]"
-                        }`}
+                        className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${touched.pincode && errors.pincode
+                          ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
+                          : "border-white/15 focus:border-[#c6a15b]"
+                          }`}
                       />
                       {pinLookupStatus === "loading" && (
                         <Loader2
@@ -1159,11 +1249,10 @@ export default function Checkout() {
                     onChange={handleChange}
                     onBlur={handleBlur}
                     placeholder="Special packaging or delivery instructions (optional)"
-                    className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${
-                      touched.orderNotes && errors.orderNotes
-                        ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
-                        : "border-white/15 focus:border-[#c6a15b]"
-                    }`}
+                    className={`rounded-2xl w-full border bg-[#11110f] px-4 py-3 text-xs text-[#f4efe6] placeholder-[#8e8a82] transition focus:outline-none ${touched.orderNotes && errors.orderNotes
+                      ? "border-[#c89364] ring-1 ring-[#c89364]/25 focus:border-[#d8c08a]"
+                      : "border-white/15 focus:border-[#c6a15b]"
+                      }`}
                   />
                   {touched.orderNotes && errors.orderNotes && (
                     <p className="mt-1.5 flex items-center gap-1 text-[11px] text-[#d49a6a]">
@@ -1191,11 +1280,10 @@ export default function Checkout() {
 
                 {/* Option 2: Pay Online (Cashfree) */}
                 {onlinePaymentsEnabled ? (<label
-                  className={`block cursor-pointer rounded-2xl border p-5 transition-all ${
-                    formData.paymentMethod === "online"
-                      ? "border-[#c6a15b] bg-[#1a1915] shadow-lg shadow-[#c6a15b]/5"
-                      : "border-white/10 bg-[#11110f]/70 hover:border-white/20"
-                  }`}
+                  className={`block cursor-pointer rounded-2xl border p-5 transition-all ${formData.paymentMethod === "online"
+                    ? "border-[#c6a15b] bg-[#1a1915] shadow-lg shadow-[#c6a15b]/5"
+                    : "border-white/10 bg-[#11110f]/70 hover:border-white/20"
+                    }`}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3.5">
@@ -1246,22 +1334,22 @@ export default function Checkout() {
                       <ShieldCheck size={20} />
                     </div>
                   </div>
-                  </label>)
-                 : (
-                  <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
-                    <p className="text-sm font-medium text-amber-300">
-                      Online payments are temporarily unavailable.
-                    </p>
-                    <p className="mt-1 text-xs text-[#8e8a82]">
-                      Please try again later.
-                    </p>
-                  </div>
-                )}
-                </div>
+                </label>)
+                  : (
+                    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+                      <p className="text-sm font-medium text-amber-300">
+                        Online payments are temporarily unavailable.
+                      </p>
+                      <p className="mt-1 text-xs text-[#8e8a82]">
+                        Please try again later.
+                      </p>
+                    </div>
+                  )}
+              </div>
             </div>
 
-              
-           
+
+
 
             {/* Submit Place Order Button */}
             <button
@@ -1279,8 +1367,8 @@ export default function Checkout() {
                   ? paymentState === "creating_session"
                     ? "Creating Payment Session..."
                     : paymentState === "processing"
-                    ? "Verifying Payment..."
-                    : "Redirecting to Cashfree..."
+                      ? "Verifying Payment..."
+                      : "Redirecting to Cashfree..."
                   : `Pay Online & Place Order · ₹${finalTotal}`}
               </span>
               {!isSubmitting && <ArrowRight size={16} />}
@@ -1359,16 +1447,93 @@ export default function Checkout() {
               ))}
             </div>
 
+            {/* Promo Code Input */}
+            <div className="mt-5 border-t border-white/10 pt-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#c6a15b] mb-2 flex items-center gap-1.5">
+                <Tag size={12} />
+                <span>Promo Code</span>
+              </p>
+
+              {appliedPromo ? (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#c6a15b]/45 bg-[#c6a15b]/12 px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <span className="font-mono font-bold tracking-wider text-[#f4efe6]">
+                      {appliedPromo.code}
+                    </span>
+                    <span className="ml-2 text-[#d8c08a] font-sans tabular-nums">
+                      ({appliedPromo.discountType === "percent"
+                        ? `${appliedPromo.discountValue}% OFF`
+                        : `₹${appliedPromo.discountValue} OFF`}{" "}
+                      · −₹{promoDiscountAmount})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemovePromo}
+                    aria-label="Remove promo code"
+                    className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-[#11110f] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#c5c1b9] hover:border-rose-400/60 hover:text-rose-200 transition cursor-pointer shrink-0"
+                  >
+                    <X size={11} />
+                    <span>Remove</span>
+                  </button>
+                </div>
+              ) : (
+                <div
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleApplyPromo();
+                    }
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => {
+                      setPromoInput(
+                        e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "")
+                      );
+                      if (promoError) setPromoError("");
+                    }}
+                    placeholder="Enter promo code (e.g. VIP5)"
+                    aria-label="Promo code"
+                    className="flex-1 min-w-0 rounded-2xl border border-white/15 bg-[#11110f] px-3.5 py-2.5 font-mono text-xs uppercase tracking-wider text-[#f4efe6] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-[#8e8a82] focus:border-[#c6a15b] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyPromo}
+                    disabled={promoLoading || !promoInput.trim()}
+                    className="rounded-2xl border border-[#c6a15b]/50 bg-[#c6a15b]/15 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#d8c08a] hover:bg-[#c6a15b] hover:text-[#11110f] transition disabled:opacity-45 cursor-pointer shrink-0"
+                  >
+                    {promoLoading ? "..." : "Apply"}
+                  </button>
+                </div>
+              )}
+
+              {promoError && (
+                <p role="alert" className="mt-2 text-[11px] text-rose-300">
+                  {promoError}
+                </p>
+              )}
+            </div>
+
             {/* Totals Breakdown */}
-            <div className="mt-6 border-t border-white/10 pt-4 space-y-3 text-xs text-[#c5c1b9]">
+            <div className="mt-5 border-t border-white/10 pt-4 space-y-3 text-xs text-[#c5c1b9]">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span className="text-[#f4efe6] font-medium">₹{cartSubtotal}</span>
+                <span className="text-[#f4efe6] font-medium font-sans tabular-nums">₹{cartSubtotal}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between items-center">
                   <span>{discountPercent}% Offer Discount (₹{discountThreshold}+)</span>
-                  <span className="text-[#c6a15b] font-semibold">−₹{discountAmount}</span>
+                  <span className="text-[#c6a15b] font-semibold font-sans tabular-nums">−₹{discountAmount}</span>
+                </div>
+              )}
+              {promoDiscountAmount > 0 && appliedPromo && (
+                <div className="flex justify-between items-center">
+                  <span>Promo Code ({appliedPromo.code})</span>
+                  <span className="text-[#c6a15b] font-semibold font-sans tabular-nums">−₹{promoDiscountAmount}</span>
                 </div>
               )}
               <div className="flex justify-between items-center">

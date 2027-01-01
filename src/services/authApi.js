@@ -202,3 +202,17 @@ export async function sendContactEnquiryApi(payload) {
 
   return handleApiResponse(response, "Failed to send contact enquiry.");
 }
+
+export async function validatePromoCodeApi(payload, token = null) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const response = await fetch(`${API_BASE_URL}/offers/validate-promo`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  return handleApiResponse(response, "Invalid promo code.");
+}

@@ -24,6 +24,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useOffers } from "../../context/OffersContext";
 import { DEFAULT_OFFERS } from "../../utils/shipping";
 import { fetchAdminOffers, updateAdminOffers } from "../../services/adminApi";
+import PromoCodesSection from "../../components/admin/PromoCodesSection";
 
 const ICON_OPTIONS = [
   { id: "truck", label: "Delivery Truck", icon: Truck },
@@ -205,7 +206,7 @@ function describeOfferChanges(before, after) {
   if (
     changes.length === 0 &&
     JSON.stringify(prevBanners.map((b) => b.id)) !==
-      JSON.stringify(nextBanners.map((b) => b.id))
+    JSON.stringify(nextBanners.map((b) => b.id))
   ) {
     changes.push({
       label: "Banner Slide Order",
@@ -400,7 +401,8 @@ export default function AdminOffers() {
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-8 max-w-5xl">
+    <div className="space-y-10 max-w-5xl">
+      <form onSubmit={handleSave} className="space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
         <div>
@@ -428,11 +430,10 @@ export default function AdminOffers() {
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`flex items-center gap-3 rounded-2xl border p-4 text-xs ${
-            feedback.type === "success"
-              ? "border-[#c6a15b]/40 bg-[#c6a15b]/10 text-[#d8c08a]"
-              : "border-[#b8845a]/40 bg-[#1a1612] text-[#eadbc8]"
-          }`}
+          className={`flex items-center gap-3 rounded-2xl border p-4 text-xs ${feedback.type === "success"
+            ? "border-[#c6a15b]/40 bg-[#c6a15b]/10 text-[#d8c08a]"
+            : "border-[#b8845a]/40 bg-[#1a1612] text-[#eadbc8]"
+            }`}
         >
           {feedback.type === "success" ? (
             <CheckCircle2 size={16} className="text-[#c6a15b] shrink-0" />
@@ -517,11 +518,10 @@ export default function AdminOffers() {
                     syncStandardBanners(p, { discountActive: !p.discountActive })
                   )
                 }
-                className={`shrink-0 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border transition cursor-pointer ${
-                  form.discountActive
-                    ? "border-[#c6a15b] bg-[#c6a15b]/20 text-[#d8c08a]"
-                    : "border-white/15 bg-white/5 text-[#8e8a82]"
-                }`}
+                className={`shrink-0 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border transition cursor-pointer ${form.discountActive
+                  ? "border-[#c6a15b] bg-[#c6a15b]/20 text-[#d8c08a]"
+                  : "border-white/15 bg-white/5 text-[#8e8a82]"
+                  }`}
               >
                 {form.discountActive ? "Active" : "Paused"}
               </button>
@@ -620,11 +620,10 @@ export default function AdminOffers() {
                       key={b.id || i}
                       type="button"
                       onClick={() => setPreviewIndex(i)}
-                      className={`px-2 py-0.5 rounded-full text-[9px] font-mono uppercase transition cursor-pointer ${
-                        i === safePreviewIdx
-                          ? "bg-[#c6a15b] text-[#11110f] font-bold"
-                          : "border border-white/15 bg-black/30 text-[#8e8a82] hover:text-[#f4efe6]"
-                      }`}
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-mono uppercase transition cursor-pointer ${i === safePreviewIdx
+                        ? "bg-[#c6a15b] text-[#11110f] font-bold"
+                        : "border border-white/15 bg-black/30 text-[#8e8a82] hover:text-[#f4efe6]"
+                        }`}
                     >
                       #{i + 1}
                     </button>
@@ -677,11 +676,10 @@ export default function AdminOffers() {
             {form.banners.map((banner, idx) => (
               <div
                 key={banner.id || idx}
-                className={`rounded-2xl border p-4 sm:p-5 transition ${
-                  banner.active !== false
-                    ? "border-white/15 bg-[#11110f]"
-                    : "border-white/5 bg-[#11110f]/50 opacity-65"
-                }`}
+                className={`rounded-2xl border p-4 sm:p-5 transition ${banner.active !== false
+                  ? "border-white/15 bg-[#11110f]"
+                  : "border-white/5 bg-[#11110f]/50 opacity-65"
+                  }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-white/10">
                   <div className="flex items-center gap-2">
@@ -691,11 +689,10 @@ export default function AdminOffers() {
                     <button
                       type="button"
                       onClick={() => handleBannerChange(idx, "active", banner.active === false)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border transition cursor-pointer ${
-                        banner.active !== false
-                          ? "border-[#c6a15b]/40 bg-[#c6a15b]/10 text-[#d8c08a]"
-                          : "border-white/15 bg-white/5 text-[#8e8a82]"
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border transition cursor-pointer ${banner.active !== false
+                        ? "border-[#c6a15b]/40 bg-[#c6a15b]/10 text-[#d8c08a]"
+                        : "border-white/15 bg-white/5 text-[#8e8a82]"
+                        }`}
                     >
                       {banner.active !== false ? <Eye size={11} /> : <EyeOff size={11} />}
                       <span>{banner.active !== false ? "Visible" : "Hidden"}</span>
@@ -939,6 +936,10 @@ export default function AdminOffers() {
           </div>
         </div>
       )}
-    </form>
+      </form>
+
+      {/* ─── Section 4: Promo & WhatsApp Discount Codes ─── */}
+      <PromoCodesSection token={token} />
+    </div>
   );
 }

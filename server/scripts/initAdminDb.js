@@ -333,6 +333,30 @@ export async function ensureAdminSchema() {
       ]
     );
 
+    // 4c. Ensure promo_codes table and orders promo columns exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS promo_codes (
+        id SERIAL PRIMARY KEY,
+        code VARCHAR(40) UNIQUE NOT NULL,
+        description TEXT DEFAULT '',
+        discount_type VARCHAR(20) NOT NULL DEFAULT 'percent',
+        discount_value INTEGER NOT NULL DEFAULT 5,
+        max_discount_amount INTEGER,
+        min_subtotal INTEGER NOT NULL DEFAULT 0,
+        usage_limit INTEGER,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        per_user_limit INTEGER,
+        allow_stacking BOOLEAN NOT NULL DEFAULT true,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        expires_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_promo_codes_code ON promo_codes(UPPER(code));
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_code VARCHAR(40);
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+    `);
+
     // 5. Auto-promote emails configured in .env (ADMIN_EMAILS / ADMIN_EMAIL)
     const adminEmails = getAdminEmails();
 

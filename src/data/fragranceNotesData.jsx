@@ -1,4 +1,6 @@
 import localNotesMap from "./localNotesMap.json";
+import generatedNoteBatch from "./generatedNoteBatch.json";
+import { getGeneratedNote, shouldUseSavedNote } from "./generatedNoteLibrary.js";
 
 // Catalog spelling variants resolve explicitly without exposing duplicate picker options.
 const NOTE_IMAGE_ALIASES = {
@@ -59,6 +61,8 @@ const customNotesRegistry = new Map();
 
 export const formatNoteName = (name) => {
   if (!name || typeof name !== "string") return "";
+  if (name.trim().toLowerCase() === "iso e super") return "Iso E Super";
+  if (name.trim().toLowerCase() === "agarwood (oud)") return "Agarwood (Oud)";
   const minorWords = new Set(["of", "the", "de", "and", "or", "in"]);
   return name
     .trim()
@@ -68,7 +72,7 @@ export const formatNoteName = (name) => {
         .split("-")
         .map((part, pIdx) => {
           const lower = part.toLowerCase();
-          if (wIdx > 0 && pIdx > 0 && minorWords.has(lower)) return lower;
+          if ((wIdx > 0 || pIdx > 0) && minorWords.has(lower)) return lower;
           return lower.charAt(0).toUpperCase() + lower.slice(1);
         })
         .join("-");
@@ -80,6 +84,8 @@ export function registerCustomNote(rawName, imageUrl = null) {
   if (!rawName || typeof rawName !== "string") return;
   const clean = rawName.toLowerCase().trim();
   if (!clean) return;
+  // Selecting a bundled note does not create an image override or freeze an alias.
+  if (!imageUrl && localNotesMap[clean]) return;
 
   if (customNotesRegistry.has(clean)) {
     if (imageUrl) {
@@ -112,7 +118,9 @@ export function registerAllCustomNotes(notesList = []) {
   if (!Array.isArray(notesList)) return;
   for (const n of notesList) {
     if (n && n.name) {
-      registerCustomNote(n.name, n.imageUrl || n.image_url);
+      const key = (n.key || n.name).toLowerCase().trim();
+      if (!shouldUseSavedNote(generatedNoteBatch, n)) continue;
+      registerCustomNote(key, n.imageUrl || n.image_url);
     }
   }
 }
@@ -122,12 +130,12 @@ export function getAvailableNoteOptions() {
 
   // Add all static options from localNotesMap
   for (const [key, url] of Object.entries(localNotesMap)) {
-    if (key.includes("(") || key === "blackcurrant") continue;
-    const displayName = key === "black currant" ? "Black Currant" : formatNoteName(key);
+    if ((key.includes("(") && !generatedNoteBatch.notes[key]) || key === "blackcurrant") continue;
+    const displayName = generatedNoteBatch.notes[key]?.name || (key === "black currant" ? "Black Currant" : formatNoteName(key));
     baseMap.set(key.toLowerCase(), {
       name: displayName,
       key: key.toLowerCase(),
-      imageUrl: url || null,
+      imageUrl: getNoteVisual(key).imageUrl || url || null,
     });
   }
 
@@ -157,17 +165,24 @@ export function getNoteVisual(name = "") {
   }
   const clean = name.toLowerCase().trim();
 
-  // An explicit null means the current asset was reviewed and should not be shown.
-  if (Object.prototype.hasOwnProperty.call(localNotesMap, clean) && !localNotesMap[clean]) {
-    return { imageUrl: null, fallbackIcon: FALLBACK_ICON };
-  }
-
   // 1. Dynamically registered or replaced custom notes (checked first so admin overrides take effect)
   if (customNotesRegistry.has(clean)) {
     const custom = customNotesRegistry.get(clean);
     if (custom?.imageUrl) {
       return { imageUrl: custom.imageUrl, fallbackIcon: FALLBACK_ICON };
     }
+  }
+
+  // Exact aliases follow the canonical note's latest saved image unless edited separately.
+  const generated = getGeneratedNote(generatedNoteBatch, clean);
+  if (generated && generated.key !== clean) {
+    const canonical = customNotesRegistry.get(generated.key);
+    return { imageUrl: canonical?.imageUrl || localNotesMap[generated.key] || generated.url, fallbackIcon: FALLBACK_ICON };
+  }
+
+  // An explicit null is only a fallback if no newer admin image exists.
+  if (Object.prototype.hasOwnProperty.call(localNotesMap, clean) && !localNotesMap[clean]) {
+    return { imageUrl: null, fallbackIcon: FALLBACK_ICON };
   }
 
   // 2. Direct match in localNotesMap

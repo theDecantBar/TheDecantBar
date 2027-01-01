@@ -1,0 +1,561 @@
+{
+  "generatedAt": "2026-12-28T10:29:50.308388Z",
+  "notes": {
+    "green mandarin": {
+      "name": "Green Mandarin",
+      "url": "/images/notes/generated-20261228/green_mandarin.jpg"
+    },
+    "nutmeg": {
+      "name": "Nutmeg",
+      "url": "/images/notes/generated-20261228/nutmeg.jpg"
+    },
+    "tonka bean": {
+      "name": "Tonka Bean",
+      "url": "/images/notes/generated-20261228/tonka_bean.jpg"
+    },
+    "ginger": {
+      "name": "Ginger",
+      "url": "/images/notes/generated-20261228/ginger.jpg"
+    },
+    "woodsy notes": {
+      "name": "Woodsy Notes",
+      "url": "/images/notes/generated-20261228/woodsy_notes.jpg"
+    },
+    "bourbon vanilla": {
+      "name": "Bourbon Vanilla",
+      "url": "/images/notes/generated-20261228/bourbon_vanilla.jpg"
+    },
+    "bergamot": {
+      "name": "Bergamot",
+      "url": "/images/notes/generated-20261228/bergamot.jpg"
+    },
+    "lavender": {
+      "name": "Lavender",
+      "url": "/images/notes/generated-20261228/lavender.jpg"
+    },
+    "liquor": {
+      "name": "Liquor",
+      "url": "/images/notes/generated-20261228/liquor.jpg"
+    },
+    "moss": {
+      "name": "Moss",
+      "url": "/images/notes/generated-20261228/moss.jpg"
+    },
+    "black licorice": {
+      "name": "Black Licorice",
+      "url": "/images/notes/generated-20261228/black_licorice.jpg"
+    },
+    "vanilla": {
+      "name": "Vanilla",
+      "url": "/images/notes/generated-20261228/vanilla.jpg"
+    },
+    "black tea": {
+      "name": "Black Tea",
+      "url": "/images/notes/generated-20261228/black_tea.jpg"
+    },
+    "jasmine": {
+      "name": "Jasmine",
+      "url": "/images/notes/generated-20261228/jasmine.jpg"
+    },
+    "spices": {
+      "name": "Spices",
+      "url": "/images/notes/generated-20261228/spices.jpg"
+    },
+    "almond": {
+      "name": "Almond",
+      "url": "/images/notes/generated-20261228/almond.jpg"
+    },
+    "heliotrope": {
+      "name": "Heliotrope",
+      "url": "/images/notes/generated-20261228/heliotrope.jpg"
+    },
+    "orris": {
+      "name": "Orris",
+      "url": "/images/notes/generated-20261228/orris.jpg"
+    },
+    "musk": {
+      "name": "Musk",
+      "url": "/images/notes/generated-20261228/musk.jpg"
+    },
+    "sandalwood": {
+      "name": "Sandalwood",
+      "url": "/images/notes/generated-20261228/sandalwood.jpg"
+    },
+    "pineapple": {
+      "name": "Pineapple",
+      "url": "/images/notes/generated-20261228/pineapple.jpg"
+    },
+    "tangerine": {
+      "name": "Tangerine",
+      "url": "/images/notes/generated-20261228/tangerine.jpg"
+    },
+    "blue crystal": {
+      "name": "Blue Crystal",
+      "url": "/images/notes/generated-20261228/blue_crystal.jpg"
+    },
+    "oakmoss": {
+      "name": "Oakmoss",
+      "url": "/images/notes/generated-20261228/oakmoss.jpg"
+    },
+    "vanilla flower": {
+      "name": "Vanilla Flower",
+      "url": "/images/notes/generated-20261228/vanilla_flower.jpg"
+    },
+    "plum": {
+      "name": "Plum",
+      "url": "/images/notes/generated-20261228/plum.jpg"
+    },
+    "patchouli": {
+      "name": "Patchouli",
+      "url": "/images/notes/generated-20261228/patchouli.jpg"
+    },
+    "amber": {
+      "name": "Amber",
+      "url": "/images/notes/generated-20261228/amber.jpg"
+    },
+    "white powder": {
+      "name": "White Powder",
+      "url": "/images/notes/generated-20261228/white_powder.jpg"
+    },
+    "cinnamon": {
+      "name": "Cinnamon",
+      "url": "/images/notes/generated-20261228/cinnamon.jpg"
+    },
+    "mandarin orange": {
+      "name": "Mandarin Orange",
+      "url": "/images/notes/generated-20261228/mandarin_orange.jpg"
+    },
+    "lemon": {
+      "name": "Lemon",
+      "url": "/images/notes/generated-20261228/lemon.jpg"
+    },
+    "fruity notes": {
+      "name": "Fruity Notes",
+      "url": "/images/notes/generated-20261228/fruity_notes.jpg"
+    },
+    "incense": {
+      "name": "Incense",
+      "url": "/images/notes/generated-20261228/incense.jpg"
+    },
+    "cumin": {
+      "name": "Cumin",
+      "url": "/images/notes/generated-20261228/cumin.jpg"
+    },
+    "red cedar": {
+      "name": "Red Cedar",
+      "url": "/images/notes/generated-20261228/red_cedar.jpg"
+    },
+    "tobacco": {
+      "name": "Tobacco",
+      "url": "/images/notes/generated-20261228/tobacco.jpg"
+    },
+    "cedar": {
+      "name": "Cedar",
+      "url": "/images/notes/generated-20261228/cedar.jpg"
+    },
+    "leather": {
+      "name": "Leather",
+      "url": "/images/notes/generated-20261228/leather.jpg"
+    },
+    "benzoin": {
+      "name": "Benzoin",
+      "url": "/images/notes/generated-20261228/benzoin.jpg"
+    },
+    "iso e super": {
+      "name": "Iso E Super",
+      "url": "/images/notes/generated-20261228/iso_e_super.jpg"
+    },
+    "cypress": {
+      "name": "Cypress",
+      "url": "/images/notes/generated-20261228/cypress.jpg"
+    },
+    "pink pepper": {
+      "name": "Pink Pepper",
+      "url": "/images/notes/generated-20261228/pink_pepper.jpg"
+    },
+    "geranium": {
+      "name": "Geranium",
+      "url": "/images/notes/generated-20261228/geranium.jpg"
+    },
+    "vetiver": {
+      "name": "Vetiver",
+      "url": "/images/notes/generated-20261228/vetiver.jpg"
+    },
+    "truffle": {
+      "name": "Truffle",
+      "url": "/images/notes/generated-20261228/truffle.jpg"
+    },
+    "oak": {
+      "name": "Oak",
+      "url": "/images/notes/generated-20261228/oak.jpg"
+    },
+    "sage": {
+      "name": "Sage",
+      "url": "/images/notes/generated-20261228/sage.jpg"
+    },
+    "iris": {
+      "name": "Iris",
+      "url": "/images/notes/generated-20261228/iris.jpg"
+    },
+    "frankincense": {
+      "name": "Frankincense",
+      "url": "/images/notes/generated-20261228/frankincense.jpg"
+    },
+    "olibanum": {
+      "name": "Olibanum",
+      "url": "/images/notes/generated-20261228/olibanum.jpg"
+    },
+    "papyrus": {
+      "name": "Papyrus",
+      "url": "/images/notes/generated-20261228/papyrus.jpg"
+    },
+    "atlas cedar": {
+      "name": "Atlas Cedar",
+      "url": "/images/notes/generated-20261228/atlas_cedar.jpg"
+    },
+    "agarwood (oud)": {
+      "name": "Agarwood (Oud)",
+      "url": "/images/notes/generated-20261228/agarwood_oud.jpg"
+    },
+    "violet leaf": {
+      "name": "Violet Leaf",
+      "url": "/images/notes/generated-20261228/violet_leaf.jpg"
+    },
+    "tea": {
+      "name": "Tea",
+      "url": "/images/notes/generated-20261228/tea.jpg"
+    },
+    "paprika": {
+      "name": "Paprika",
+      "url": "/images/notes/generated-20261228/paprika.jpg"
+    },
+    "clary sage": {
+      "name": "Clary Sage",
+      "url": "/images/notes/generated-20261228/clary_sage.jpg"
+    },
+    "cashmere wood": {
+      "name": "Cashmere Wood",
+      "url": "/images/notes/generated-20261228/cashmere_wood.jpg"
+    },
+    "black pepper": {
+      "name": "Black Pepper",
+      "url": "/images/notes/generated-20261228/black_pepper.jpg"
+    },
+    "bay leaf": {
+      "name": "Bay Leaf",
+      "url": "/images/notes/generated-20261228/bay_leaf.jpg"
+    },
+    "rum": {
+      "name": "Rum",
+      "url": "/images/notes/generated-20261228/rum.jpg"
+    },
+    "african geranium": {
+      "name": "African Geranium",
+      "url": "/images/notes/generated-20261228/african_geranium.jpg"
+    },
+    "grapefruit": {
+      "name": "Grapefruit",
+      "url": "/images/notes/generated-20261228/grapefruit.jpg"
+    },
+    "mint": {
+      "name": "Mint",
+      "url": "/images/notes/generated-20261228/mint.jpg"
+    },
+    "aldehydes": {
+      "name": "Aldehydes",
+      "url": "/images/notes/generated-20261228/aldehydes.jpg"
+    },
+    "coriander": {
+      "name": "Coriander",
+      "url": "/images/notes/generated-20261228/coriander.jpg"
+    },
+    "melon": {
+      "name": "Melon",
+      "url": "/images/notes/generated-20261228/melon.jpg"
+    },
+    "amberwood": {
+      "name": "Amberwood",
+      "url": "/images/notes/generated-20261228/amberwood.jpg"
+    },
+    "labdanum": {
+      "name": "Labdanum",
+      "url": "/images/notes/generated-20261228/labdanum.jpg"
+    },
+    "white musk": {
+      "name": "White Musk",
+      "url": "/images/notes/generated-20261228/white_musk.jpg"
+    },
+    "tuberose": {
+      "name": "Tuberose",
+      "url": "/images/notes/generated-20261228/tuberose.jpg"
+    },
+    "guaiac wood": {
+      "name": "Guaiac Wood",
+      "url": "/images/notes/generated-20261228/guaiac_wood.jpg"
+    },
+    "african marigold": {
+      "name": "African Marigold",
+      "url": "/images/notes/generated-20261228/african_marigold.jpg"
+    },
+    "buchu or agathosma": {
+      "name": "Buchu or Agathosma",
+      "url": "/images/notes/generated-20261228/buchu_or_agathosma.jpg"
+    },
+    "violet": {
+      "name": "Violet",
+      "url": "/images/notes/generated-20261228/violet.jpg"
+    },
+    "cyclamen": {
+      "name": "Cyclamen",
+      "url": "/images/notes/generated-20261228/cyclamen.jpg"
+    },
+    "saffron": {
+      "name": "Saffron",
+      "url": "/images/notes/generated-20261228/saffron.jpg",
+      "generatedAt": "2026-12-28T10:47:43.0265525Z"
+    },
+    "juniper berries": {
+      "name": "Juniper Berries",
+      "url": "/images/notes/generated-20261228/juniper_berries.jpg",
+      "generatedAt": "2026-12-28T10:47:43.0771957Z"
+    },
+    "chinese grapefruit": {
+      "name": "Chinese Grapefruit",
+      "url": "/images/notes/generated-20261228/chinese_grapefruit.jpg",
+      "generatedAt": "2026-12-28T10:47:43.1166416Z"
+    },
+    "black violet": {
+      "name": "Black Violet",
+      "url": "/images/notes/generated-20261228/black_violet.jpg",
+      "generatedAt": "2026-12-28T10:47:43.1585726Z"
+    },
+    "raspberry": {
+      "name": "Raspberry",
+      "url": "/images/notes/generated-20261228/raspberry.jpg",
+      "generatedAt": "2026-12-28T10:47:43.2060759Z"
+    },
+    "cashmeran": {
+      "name": "Cashmeran",
+      "url": "/images/notes/generated-20261228/cashmeran.jpg",
+      "generatedAt": "2026-12-28T10:47:43.2575551Z"
+    },
+    "juniper": {
+      "name": "Juniper",
+      "url": "/images/notes/generated-20261228/juniper.jpg",
+      "generatedAt": "2026-12-28T10:47:43.2955460Z"
+    },
+    "pine needles": {
+      "name": "Pine Needles",
+      "url": "/images/notes/generated-20261228/pine_needles.jpg",
+      "generatedAt": "2026-12-28T10:47:43.3361864Z"
+    },
+    "green notes": {
+      "name": "Green Notes",
+      "url": "/images/notes/generated-20261228/green_notes.jpg",
+      "generatedAt": "2026-12-28T10:47:43.3751041Z"
+    },
+    "green grass": {
+      "name": "Green Grass",
+      "url": "/images/notes/generated-20261228/green_grass.jpg",
+      "generatedAt": "2026-12-28T10:47:43.4145298Z"
+    },
+    "peach": {
+      "name": "Peach",
+      "url": "/images/notes/generated-20261228/peach.jpg",
+      "generatedAt": "2026-12-28T10:47:43.4571998Z"
+    },
+    "freesia": {
+      "name": "Freesia",
+      "url": "/images/notes/generated-20261228/freesia.jpg",
+      "generatedAt": "2026-12-28T10:47:43.4973814Z"
+    },
+    "magnolia": {
+      "name": "Magnolia",
+      "url": "/images/notes/generated-20261228/magnolia.jpg",
+      "generatedAt": "2026-12-28T10:47:43.5377358Z"
+    },
+    "orchid": {
+      "name": "Orchid",
+      "url": "/images/notes/generated-20261228/orchid.jpg",
+      "generatedAt": "2026-12-28T10:47:43.5788566Z"
+    },
+    "opoponax": {
+      "name": "Opoponax",
+      "url": "/images/notes/generated-20261228/opoponax.jpg",
+      "generatedAt": "2026-12-28T10:47:43.6084881Z"
+    },
+    "bulgarian rose": {
+      "name": "Bulgarian Rose",
+      "url": "/images/notes/generated-20261228/bulgarian_rose.jpg",
+      "generatedAt": "2026-12-28T10:47:43.6502431Z"
+    },
+    "rose": {
+      "name": "Rose",
+      "url": "/images/notes/generated-20261228/rose.jpg",
+      "generatedAt": "2026-12-28T10:47:44.2295120Z"
+    },
+    "tuscan iris": {
+      "name": "Tuscan Iris",
+      "url": "/images/notes/generated-20261228/tuscan_iris.jpg",
+      "generatedAt": "2026-12-28T10:47:44.2770265Z"
+    },
+    "ambrette": {
+      "name": "Ambrette",
+      "url": "/images/notes/generated-20261228/ambrette.jpg",
+      "generatedAt": "2026-12-28T10:47:44.3248356Z"
+    },
+    "virginia cedar": {
+      "name": "Virginia Cedar",
+      "url": "/images/notes/generated-20261228/virginia_cedar.jpg",
+      "generatedAt": "2026-12-28T10:47:44.3763396Z"
+    },
+    "cardamom": {
+      "name": "Cardamom",
+      "url": "/images/notes/generated-20261228/cardamom.jpg",
+      "generatedAt": "2026-12-28T10:47:44.4240891Z"
+    },
+    "licorice": {
+      "name": "Licorice",
+      "url": "/images/notes/generated-20261228/licorice.jpg",
+      "generatedAt": "2026-12-28T10:47:44.4667116Z"
+    },
+    "haitian vetiver": {
+      "name": "Haitian Vetiver",
+      "url": "/images/notes/generated-20261228/haitian_vetiver.jpg",
+      "generatedAt": "2026-12-28T10:47:44.5077834Z"
+    },
+    "elemi": {
+      "name": "Elemi",
+      "url": "/images/notes/generated-20261228/elemi.jpg",
+      "generatedAt": "2026-12-28T10:47:44.5441694Z"
+    },
+    "chestnut": {
+      "name": "Chestnut",
+      "url": "/images/notes/generated-20261228/chestnut.jpg",
+      "generatedAt": "2026-12-28T10:47:44.5766141Z"
+    },
+    "whiskey": {
+      "name": "Whiskey",
+      "url": "/images/notes/generated-20261228/whiskey.jpg",
+      "generatedAt": "2026-12-28T10:47:44.6198165Z"
+    },
+    "coffee": {
+      "name": "Coffee",
+      "url": "/images/notes/generated-20261228/coffee.jpg",
+      "generatedAt": "2026-12-28T10:47:44.6542255Z"
+    },
+    "orange blossom": {
+      "name": "Orange Blossom",
+      "url": "/images/notes/generated-20261228/orange_blossom.jpg",
+      "generatedAt": "2026-12-28T10:47:44.6906624Z"
+    },
+    "praline": {
+      "name": "Praline",
+      "url": "/images/notes/generated-20261228/praline.jpg",
+      "generatedAt": "2026-12-28T10:47:44.7312143Z"
+    },
+    "cacao": {
+      "name": "Cacao",
+      "url": "/images/notes/generated-20261228/cacao.jpg",
+      "generatedAt": "2026-12-28T10:47:44.7712497Z"
+    },
+    "ambergris": {
+      "name": "Ambergris",
+      "url": "/images/notes/generated-20261228/ambergris.jpg",
+      "generatedAt": "2026-12-28T10:47:44.8115756Z"
+    },
+    "watery notes": {
+      "name": "Watery Notes",
+      "url": "/images/notes/generated-20261228/watery_notes.jpg",
+      "generatedAt": "2026-12-28T10:47:44.8581272Z"
+    },
+    "coconut": {
+      "name": "Coconut",
+      "url": "/images/notes/generated-20261228/coconut.jpg",
+      "generatedAt": "2026-12-28T10:47:45.2530410Z"
+    },
+    "fig": {
+      "name": "Fig",
+      "url": "/images/notes/generated-20261228/fig.jpg",
+      "generatedAt": "2026-12-28T10:47:45.2904279Z"
+    },
+    "salt": {
+      "name": "Salt",
+      "url": "/images/notes/generated-20261228/salt.jpg",
+      "generatedAt": "2026-12-28T10:47:45.3315169Z"
+    },
+    "oriental notes": {
+      "name": "Oriental Notes",
+      "url": "/images/notes/generated-20261228/oriental_notes.jpg",
+      "generatedAt": "2026-12-28T10:47:45.3786446Z"
+    },
+    "pear": {
+      "name": "Pear",
+      "url": "/images/notes/generated-20261228/pear.jpg",
+      "generatedAt": "2026-12-28T10:47:45.4281188Z"
+    },
+    "gardenia": {
+      "name": "Gardenia",
+      "url": "/images/notes/generated-20261228/gardenia.jpg",
+      "generatedAt": "2026-12-28T10:47:45.4841220Z"
+    },
+    "coconut water": {
+      "name": "Coconut Water",
+      "url": "/images/notes/generated-20261228/coconut_water.jpg",
+      "generatedAt": "2026-12-28T10:47:45.5383662Z"
+    },
+    "lily of the valley": {
+      "name": "Lily of the Valley",
+      "url": "/images/notes/generated-20261228/lily_of_the_valley.jpg",
+      "generatedAt": "2026-12-28T10:47:45.5761723Z"
+    },
+    "vanilla caviar": {
+      "name": "Vanilla Caviar",
+      "url": "/images/notes/generated-20261228/vanilla_caviar.jpg",
+      "generatedAt": "2026-12-28T10:47:45.6135187Z"
+    },
+    "orange": {
+      "name": "Orange",
+      "url": "/images/notes/generated-20261228/orange.jpg",
+      "generatedAt": "2026-12-28T10:47:45.6508902Z"
+    },
+    "peony": {
+      "name": "Peony",
+      "url": "/images/notes/generated-20261228/peony.jpg",
+      "generatedAt": "2026-12-28T10:47:45.6883056Z"
+    },
+    "ambrox super": {
+      "name": "Ambrox Super",
+      "url": "/images/notes/generated-20261228/ambrox_super.jpg",
+      "generatedAt": "2026-12-28T10:47:45.7224233Z"
+    }
+  },
+  "groups": [
+    "Green Mandarin|Nutmeg|Tonka Bean|Ginger|Woodsy Notes|Bourbon Vanilla|Bergamot|Lavender|Liquor|Moss|Black Licorice|Vanilla|Black Tea|Jasmine|Spices|Almond",
+    "Heliotrope|Orris|Musk|Sandalwood|Pineapple|Tangerine|Blue Crystal|Oakmoss|Vanilla Flower|Plum|Patchouli|Amber|White Powder|Cinnamon|Mandarin Orange|Lemon",
+    "Fruity Notes|Incense|Cumin|Red Cedar|Tobacco|Cedar|Leather|Benzoin|Iso E Super|Cypress|Pink Pepper|Geranium|Vetiver|Truffle|Oak|Sage",
+    "Iris|Frankincense|Olibanum|Papyrus|Atlas Cedar|Agarwood (Oud)|Violet Leaf|Tea|Paprika|Clary Sage|Cashmere Wood|Black Pepper|Bay Leaf|Rum|African Geranium|Grapefruit",
+    "Mint|Aldehydes|Coriander|Melon|Amberwood|Labdanum|White Musk|Tuberose|Guaiac Wood|African Marigold|Buchu or Agathosma|Violet|Cyclamen"
+  ],
+  "aliases": {
+    "woody notes": "woodsy notes",
+    "dry wood": "woodsy notes",
+    "dry woods": "woodsy notes",
+    "tonka": "tonka bean",
+    "orris root": "orris",
+    "oak moss": "oakmoss",
+    "oak wood": "oak",
+    "fruit notes": "fruity notes",
+    "oud": "agarwood (oud)",
+    "agarwood": "agarwood (oud)",
+    "olibanum (frankincense)": "olibanum",
+    "cedarwood": "cedar",
+    "mandarin": "mandarin orange",
+    "vanilla bean": "vanilla",
+    "coriander seed": "coriander",
+    "incence": "incense",
+    "pepper": "black pepper",
+    "cashmirwood": "cashmere wood",
+    "cocoa": "cacao"
+  }
+}

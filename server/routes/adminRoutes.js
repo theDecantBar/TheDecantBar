@@ -22,7 +22,14 @@ import {
 } from "../controllers/adminController.js";
 import { updateReview, deleteReview } from "../controllers/reviewController.js";
 import { resendOrderConfirmation, checkAdminPayment } from "../controllers/orderController.js";
-import { getAdminOffers, updateAdminOffers } from "../controllers/offersController.js";
+import {
+  getAdminOffers,
+  updateAdminOffers,
+  getAdminPromoCodes,
+  createAdminPromoCode,
+  updateAdminPromoCode,
+  deleteAdminPromoCode,
+} from "../controllers/offersController.js";
 import {
   getAdminDiscoverySets,
   createDiscoverySet,
@@ -89,6 +96,12 @@ router.delete("/reviews/:id", deleteReview);
 // Store Offers & Top Banner Management
 router.get("/offers", getAdminOffers);
 router.put("/offers", updateAdminOffers);
+
+// Promo / Discount Coupons Management
+router.get("/promo-codes", getAdminPromoCodes);
+router.post("/promo-codes", createAdminPromoCode);
+router.put("/promo-codes/:id", updateAdminPromoCode);
+router.delete("/promo-codes/:id", deleteAdminPromoCode);
 
 // Discovery Sets Management
 router.get("/discovery-sets", getAdminDiscoverySets);

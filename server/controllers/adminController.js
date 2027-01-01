@@ -6,6 +6,8 @@ import { getPrimaryAdminEmail } from "../config/adminConfig.js";
 import { invalidateProductCache } from "./productController.js";
 import { uploadPerfumeImage, deletePerfumeImage, uploadNoteImage } from "../services/supabaseStorage.js";
 import { searchNoteImages } from "../services/noteImageSearchService.js";
+import generatedNoteBatch from "../../src/data/generatedNoteBatch.json" with { type: "json" };
+import { mergeGeneratedNotes } from "../../src/data/generatedNoteLibrary.js";
 import {
   recordOrderEvent,
   getOrderTimeline,
@@ -1342,6 +1344,7 @@ export const saveFragranceNoteImage = async (req, res) => {
         buffer,
         noteKey,
         filename: filename || `${noteKey}.${ext}`,
+        mimeType: `image/${ext === "jpg" ? "jpeg" : ext}`,
       });
       savedImageUrl = uploadRes.imageUrl;
       savedSource = "manual";
@@ -1405,9 +1408,9 @@ export const saveFragranceNoteImage = async (req, res) => {
 export const getCustomFragranceNotes = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, name, key, image_url AS "imageUrl", source FROM fragrance_notes ORDER BY name ASC`
+      `SELECT id, name, key, image_url AS "imageUrl", source, updated_at AS "updatedAt" FROM fragrance_notes ORDER BY name ASC`
     );
-    return res.json(result.rows);
+    return res.json(mergeGeneratedNotes(generatedNoteBatch, result.rows));
   } catch (error) {
     console.error("Get fragrance notes error:", error);
     return res.status(500).json({ message: "Failed to retrieve fragrance notes." });

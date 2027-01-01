@@ -11,7 +11,7 @@ import { paymentRecoveryJob } from "./services/paymentRecovery.js";
 import cors from "cors";
 
 import { sendEmail } from "./services/emailService.js";
-import { protect, adminOnly } from "./middleware/authMiddleware.js";
+import { protect, optionalAuth, adminOnly } from "./middleware/authMiddleware.js";
 import { getPrimaryAdminEmail } from "./config/adminConfig.js";
 import productRoutes from "./routes/productRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -22,7 +22,7 @@ import productReviewRoutes from "./routes/productReviewRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
 import discoverySetRoutes from "./routes/discoverySetRoutes.js";
-import { getPublicOffers } from "./controllers/offersController.js";
+import { getPublicOffers, validatePromoCode } from "./controllers/offersController.js";
 import pool from "./config/db.js";
 import { ensureAdminSchema } from "./scripts/initAdminDb.js";
 
@@ -69,7 +69,7 @@ async function ensureSchemaAvailable() {
 }
 
 // Kick off warm-up eagerly without poisoning future requests if boot DB connection blips
-ensureSchemaAvailable().catch(() => {});
+ensureSchemaAvailable().catch(() => { });
 app.locals.ensureSchemaAvailable = ensureSchemaAvailable;
 
 app.use(async (_req, res, next) => {
@@ -149,6 +149,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/discovery-sets", discoverySetRoutes);
 app.get("/api/offers", getPublicOffers);
+app.post("/api/offers/validate-promo", optionalAuth, validatePromoCode);
 
 app.get("/", (req, res) => {
   res.json({
