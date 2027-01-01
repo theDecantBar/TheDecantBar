@@ -28,7 +28,7 @@ import "./Navbar.css";
 
 const navItems = [
   { name: "Shop", path: "/products" },
-  { name: "Discovery Sets", path: "/discovery-sets" },
+  { name: "Partial Bottles", path: "/partial-bottles" },
   { name: "Retail Packs", path: "/retail-packs" },
   { name: "About", path: "/about" },
   { name: "Contact", path: "/contact" },
@@ -43,7 +43,7 @@ export default function Navbar() {
   const isHome = location.pathname === "/";
   const activeNavIndex = location.pathname === "/" ? 0
     : location.pathname === "/products" || location.pathname === "/shop" || location.pathname.startsWith("/product/") ? 1
-    : location.pathname.startsWith("/discovery-sets") ? 2
+    : location.pathname.startsWith("/partial-bottles") ? 2
     : location.pathname.startsWith("/retail-packs") ? 3
     : location.pathname === "/about" ? 4
     : location.pathname === "/contact" ? 5

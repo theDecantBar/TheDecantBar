@@ -256,6 +256,55 @@ export async function deleteAdminPromoCode(token, id) {
   return res.json();
 }
 
+export async function fetchAdminPartialBottles(token) {
+  const res = await fetch("/api/admin/partial-bottles", {
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to load partial bottles");
+  }
+  return res.json();
+}
+
+export async function createAdminPartialBottle(token, payload) {
+  const res = await fetch("/api/admin/partial-bottles", {
+    method: "POST",
+    headers: getHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to add partial bottle");
+  }
+  return res.json();
+}
+
+export async function updateAdminPartialBottle(token, id, payload) {
+  const res = await fetch(`/api/admin/partial-bottles/${id}`, {
+    method: "PUT",
+    headers: getHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to update partial bottle");
+  }
+  return res.json();
+}
+
+export async function deleteAdminPartialBottle(token, id) {
+  const res = await fetch(`/api/admin/partial-bottles/${id}`, {
+    method: "DELETE",
+    headers: getHeaders(token),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || "Failed to delete partial bottle");
+  }
+  return res.json();
+}
+
 export async function initiateAdminOrderRefund(token, orderId, payload = {}) {
   const res = await fetch(`/api/admin/orders/${orderId}/refund`, {
     method: "POST",

@@ -13,6 +13,8 @@ const Products = lazy(() => import("./pages/products/Products"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail"));
 const DiscoverySets = lazy(() => import("./pages/DiscoverySets"));
 const DiscoverySetDetail = lazy(() => import("./pages/DiscoverySetDetail"));
+const PartialBottles = lazy(() => import("./pages/PartialBottles"));
+const PartialBottleDetail = lazy(() => import("./pages/PartialBottleDetail"));
 const RetailPacks = lazy(() => import("./pages/RetailPacks"));
 const Cart = lazy(() => import("./pages/Cart"));
 const Wishlist = lazy(() => import("./pages/Wishlist"));
@@ -40,6 +42,7 @@ const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminInventory = lazy(() => import("./pages/admin/AdminInventory"));
 const AdminDiscoverySets = lazy(() => import("./pages/admin/AdminDiscoverySets"));
+const AdminPartialBottles = lazy(() => import("./pages/admin/AdminPartialBottles"));
 const AdminOffers = lazy(() => import("./pages/admin/AdminOffers"));
 const AdminReviews = lazy(() => import("./pages/admin/AdminReviews"));
 
@@ -86,6 +89,8 @@ export default function App() {
               <Route path="/shop" element={<Products />} />
               <Route path="/discovery-sets" element={<DiscoverySets />} />
               <Route path="/discovery-sets/:slug" element={<DiscoverySetDetail />} />
+              <Route path="/partial-bottles" element={<PartialBottles />} />
+              <Route path="/partial-bottles/:id" element={<PartialBottleDetail />} />
               <Route path="/retail-packs" element={<RetailPacks />} />
               <Route path="product/:id" element={<ProductDetail />} />
               <Route path="cart" element={<Cart />} />
@@ -122,6 +127,7 @@ export default function App() {
                 <Route path="inventory" element={<AdminInventory />} />
                 <Route path="products" element={<AdminProducts />} />
                 <Route path="discovery-sets" element={<AdminDiscoverySets />} />
+                <Route path="partial-bottles" element={<AdminPartialBottles />} />
                 <Route path="offers" element={<AdminOffers />} />
                 <Route path="reviews" element={<AdminReviews />} />
               </Route>

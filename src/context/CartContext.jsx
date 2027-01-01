@@ -76,8 +76,8 @@ const syncCartItemsWithCatalog = (prevItems, catalogProducts) => {
   let adjustedCount = 0;
 
   const nextItems = prevItems.map((item) => {
-    // Discovery sets are validated server-side against discovery_sets, not product_variants
-    if (item.itemType === "discovery_set") return item;
+    // Discovery sets and partial bottles are validated server-side against their own tables
+    if (item.itemType === "discovery_set" || item.itemType === "partial_bottle") return item;
 
     const product = catalogProducts.find((p) => p.id === item.productId);
     if (!product) return item;
@@ -374,6 +374,77 @@ export function CartProvider({ children }) {
   };
 
   /**
+   * Add a Partial / Leftover Bottle to the cart, respecting its available stock.
+   */
+  const addPartialBottleToCart = (bottle, requestedQuantity = 1) => {
+    if (!bottle?.id) return false;
+    const availableStock = Number(bottle.stock ?? 0);
+    if (availableStock <= 0) {
+      showToast(`"${bottle.name}" is sold out.`, "warning");
+      return false;
+    }
+    const qtyToAdd = Math.max(1, Math.floor(Number(requestedQuantity || 1)));
+
+    const cartItemId = `pbot-${bottle.id}`;
+    const prevItems = cartItemsRef.current;
+    const existingIndex = prevItems.findIndex((i) => i.cartItemId === cartItemId);
+    const rem = Number(bottle.remainingMl ?? bottle.remaining_ml ?? 0);
+    const tot = Number(bottle.totalMl ?? bottle.total_ml ?? 100);
+    const label = `${bottle.name} (${rem}ml / ${tot}ml Partial)`;
+
+    let nextItems;
+    let toastMessage;
+    let toastType = "success";
+
+    if (existingIndex > -1) {
+      const existing = prevItems[existingIndex];
+      const nextQty = existing.quantity + qtyToAdd;
+      if (nextQty > availableStock) {
+        showToast(
+          `Only ${availableStock} ${availableStock === 1 ? "bottle" : "bottles"} of ${label} available.`,
+          "warning"
+        );
+        return false;
+      }
+      nextItems = [...prevItems];
+      nextItems[existingIndex] = {
+        ...existing,
+        quantity: nextQty,
+        maxStock: availableStock,
+      };
+      toastMessage = `Added ${label} to your bag.`;
+    } else {
+      const initialQty = Math.min(qtyToAdd, availableStock);
+      toastMessage = `Added ${label} to your bag.`;
+      nextItems = [
+        ...prevItems,
+        {
+          cartItemId,
+          itemType: "partial_bottle",
+          partialBottleId: bottle.id,
+          name: label,
+          brand: bottle.brand || "",
+          category: bottle.category || "Partial Bottle",
+          image_url: bottle.imageUrl || bottle.image_url || "",
+          size_ml: rem,
+          remainingMl: rem,
+          totalMl: tot,
+          boxIncluded: Boolean(bottle.boxIncluded ?? bottle.box_included),
+          variant_type: "partial_bottle",
+          price: Number(bottle.price),
+          quantity: initialQty,
+          maxStock: availableStock,
+        },
+      ];
+    }
+
+    cartItemsRef.current = nextItems;
+    setCartItems(nextItems);
+    showToast(toastMessage, toastType);
+    return true;
+  };
+
+  /**
    * Update quantity of a specific cart item, capping at available maxStock
    */
   const updateQuantity = (cartItemId, newQuantity) => {
@@ -464,6 +535,7 @@ export function CartProvider({ children }) {
         cartSubtotal,
         addToCart,
         addDiscoverySetToCart,
+        addPartialBottleToCart,
         updateQuantity,
         removeFromCart,
         clearCart,

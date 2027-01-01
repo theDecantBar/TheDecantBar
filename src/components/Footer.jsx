@@ -4,6 +4,8 @@ import Container from "./ui/Container";
 
 const SHOP_LINKS = [
   { label: "All Fragrances", to: "/shop" },
+  { label: "Partial Bottles", to: "/partial-bottles" },
+  { label: "Retail Packs", to: "/retail-packs" },
   { label: "Discovery Sets", to: "/discovery-sets" },
   { label: "Niche Royalty", to: "/products?category=Niche" },
   { label: "Designer Fragrances", to: "/products?category=Designer" },

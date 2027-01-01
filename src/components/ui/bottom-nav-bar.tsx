@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   Home,
   ShoppingBag,
-  Layers,
+  Droplets,
   Package,
   Info,
   MessageCircle,
@@ -24,7 +24,7 @@ export type NavigationItem = {
 const defaultItems: NavigationItem[] = [
   { label: "Home", icon: Home, href: "/" },
   { label: "Shop", icon: ShoppingBag, href: "/products" },
-  { label: "Discovery", icon: Layers, href: "/discovery-sets" },
+  { label: "Partial Bottle", icon: Droplets, href: "/partial-bottles" },
   { label: "Retail Packs", icon: Package, href: "/retail-packs" },
   { label: "About", icon: Info, href: "/about" },
   { label: "Contact", icon: MessageCircle, href: "/contact" },

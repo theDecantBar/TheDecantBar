@@ -611,6 +611,14 @@ export default function Checkout() {
           quantity: item.quantity,
           image_url: item.image_url,
         }
+        : item.itemType === "partial_bottle"
+        ? {
+          itemType: "partial_bottle",
+          partialBottleId: item.partialBottleId,
+          name: item.name,
+          quantity: item.quantity,
+          image_url: item.image_url,
+        }
         : {
           id: item.productId || item.id,
           productId: item.productId || item.id,
@@ -1451,6 +1459,8 @@ export default function Checkout() {
                       <p className="text-[11px] text-[#8e8a82]">
                         {item.itemType === "discovery_set"
                           ? `Discovery Set (${item.selectedProducts?.length || item.size_ml} perfumes) × ${item.quantity}`
+                          : item.itemType === "partial_bottle"
+                          ? `Partial Bottle (${item.remainingMl}ml / ${item.totalMl}ml left) × ${item.quantity}`
                           : `${formatVariantLabel(item.size_ml, item.variant_type)} × ${item.quantity}`}
                       </p>
                     </div>

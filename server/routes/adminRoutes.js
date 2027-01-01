@@ -31,6 +31,12 @@ import {
   deleteAdminPromoCode,
 } from "../controllers/offersController.js";
 import {
+  getAdminPartialBottles,
+  createAdminPartialBottle,
+  updateAdminPartialBottle,
+  deleteAdminPartialBottle,
+} from "../controllers/partialBottleController.js";
+import {
   getAdminDiscoverySets,
   createDiscoverySet,
   updateDiscoverySet,
@@ -103,6 +109,12 @@ router.get("/promo-codes", getAdminPromoCodes);
 router.post("/promo-codes", createAdminPromoCode);
 router.put("/promo-codes/:id", updateAdminPromoCode);
 router.delete("/promo-codes/:id", deleteAdminPromoCode);
+
+// Partial / Leftover Bottles Management
+router.get("/partial-bottles", getAdminPartialBottles);
+router.post("/partial-bottles", createAdminPartialBottle);
+router.put("/partial-bottles/:id", updateAdminPartialBottle);
+router.delete("/partial-bottles/:id", deleteAdminPartialBottle);
 
 // Discovery Sets Management
 router.get("/discovery-sets", getAdminDiscoverySets);

@@ -108,3 +108,23 @@ export async function getRetailPacks(options = {}) {
   }
   return data;
 }
+
+export async function getPartialBottles() {
+  const response = await fetch(`${API_BASE_URL}/partial-bottles`);
+  if (!response.ok) {
+    throw new Error(`API error: ${response.status} ${response.statusText}`);
+  }
+  const data = await response.json();
+  if (!Array.isArray(data)) {
+    throw new Error("Unexpected partial bottles response");
+  }
+  return data;
+}
+
+export async function getPartialBottleById(id) {
+  const response = await fetch(`${API_BASE_URL}/partial-bottles/${id}`);
+  if (!response.ok) {
+    throw new Error(response.status === 404 ? "Partial bottle not found" : `API error: ${response.status}`);
+  }
+  return response.json();
+}

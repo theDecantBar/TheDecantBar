@@ -23,6 +23,10 @@ import adminRoutes from "./routes/adminRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
 import discoverySetRoutes from "./routes/discoverySetRoutes.js";
 import { getPublicOffers, validatePromoCode } from "./controllers/offersController.js";
+import {
+  getPublicPartialBottles,
+  getPublicPartialBottle,
+} from "./controllers/partialBottleController.js";
 import pool from "./config/db.js";
 import { ensureAdminSchema } from "./scripts/initAdminDb.js";
 
@@ -150,6 +154,8 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/discovery-sets", discoverySetRoutes);
 app.get("/api/offers", getPublicOffers);
 app.post("/api/offers/validate-promo", optionalAuth, validatePromoCode);
+app.get("/api/partial-bottles", getPublicPartialBottles);
+app.get("/api/partial-bottles/:id", getPublicPartialBottle);
 
 app.get("/", (req, res) => {
   res.json({

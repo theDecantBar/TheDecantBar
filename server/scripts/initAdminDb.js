@@ -357,6 +357,33 @@ export async function ensureAdminSchema() {
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS promo_discount_amount NUMERIC(10, 2) NOT NULL DEFAULT 0;
     `);
 
+    // 4d. Ensure partial_bottles table & order_items.partial_bottle_id exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS partial_bottles (
+        id SERIAL PRIMARY KEY,
+        product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+        name VARCHAR(180) NOT NULL,
+        brand VARCHAR(120) DEFAULT '',
+        category VARCHAR(80) DEFAULT '',
+        remaining_ml NUMERIC(8, 2) NOT NULL,
+        total_ml NUMERIC(8, 2) NOT NULL DEFAULT 100,
+        price NUMERIC(10, 2) NOT NULL,
+        original_price NUMERIC(10, 2),
+        stock INTEGER NOT NULL DEFAULT 1,
+        box_included BOOLEAN NOT NULL DEFAULT false,
+        batch_code VARCHAR(80) DEFAULT '',
+        description TEXT DEFAULT '',
+        image_url TEXT NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+      ALTER TABLE partial_bottles
+        ADD COLUMN IF NOT EXISTS product_id INTEGER REFERENCES products(id) ON DELETE SET NULL;
+      CREATE INDEX IF NOT EXISTS idx_partial_bottles_active ON partial_bottles(is_active, stock);
+      ALTER TABLE order_items ADD COLUMN IF NOT EXISTS partial_bottle_id INTEGER;
+    `);
+
     // 5. Auto-promote emails configured in .env (ADMIN_EMAILS / ADMIN_EMAIL)
     const adminEmails = getAdminEmails();
 

@@ -169,6 +169,8 @@ export default function Cart() {
                       to={
                         item.itemType === "discovery_set" && item.discoverySetSlug
                           ? `/discovery-sets/${item.discoverySetSlug}`
+                          : item.itemType === "partial_bottle"
+                          ? "/partial-bottles"
                           : `/product/${item.productId}`
                       }
                       className="font-display text-xl text-[#f4efe6] hover:text-[#c6a15b] transition-colors"
@@ -188,6 +190,14 @@ export default function Cart() {
                           </p>
                         )}
                       </div>
+                    ) : item.itemType === "partial_bottle" ? (
+                      <p className="mt-1 text-xs text-[#8e8a82]">
+                        Partial Bottle ·{" "}
+                        <span className="text-[#c6a15b] font-medium">
+                          {item.remainingMl}ml / {item.totalMl}ml left
+                        </span>
+                        {item.boxIncluded ? " · With Box" : ""}
+                      </p>
                     ) : (
                       <p className="mt-1 text-xs text-[#8e8a82]">
                         Variant: <span className="text-[#f4efe6] font-medium">{formatVariantLabel(item.size_ml, item.variant_type)}</span>

@@ -19,6 +19,10 @@ import {
 import { formatVariantLabel, normalizeVariantType } from "../utils/variantUtils.js";
 import { validateDiscoverySetCartItem } from "./discoverySetController.js";
 import {
+  availablePartialBottleStock,
+  validatePartialBottleCartItem,
+} from "../services/partialBottleService.js";
+import {
   getCashfreeConfig,
   createCashfreeOrder as createCashfreeGatewayOrder,
   fetchCashfreeOrder,
@@ -82,6 +86,13 @@ async function validateAndCalculateCart(
     if (item.itemType === "discovery_set" || item.discoverySetId) {
       const dsItem = await validateDiscoverySetCartItem(client, item);
       validatedItems.push(dsItem);
+      continue;
+    }
+
+    // Handle Partial / Leftover Bottle line items (validated strictly server-side)
+    if (item.itemType === "partial_bottle" || item.partialBottleId) {
+      const pbItem = await validatePartialBottleCartItem(client, item);
+      validatedItems.push(pbItem);
       continue;
     }
 
@@ -170,7 +181,9 @@ async function validateAndCalculateCart(
 
   // Every checkout locks shared variants in the same order to prevent deadlocks.
   subtotal = 0;
-  const productLines = validatedItems.filter((item) => item.itemType !== "discovery_set");
+  const productLines = validatedItems.filter(
+    (item) => item.itemType !== "discovery_set" && item.itemType !== "partial_bottle"
+  );
   for (const item of [...productLines].sort(
     (a, b) => a.variantId - b.variantId
   )) {
@@ -201,7 +214,7 @@ async function validateAndCalculateCart(
     subtotal += item.lineTotal;
   }
   for (const item of validatedItems) {
-    if (item.itemType === "discovery_set") {
+    if (item.itemType === "discovery_set" || item.itemType === "partial_bottle") {
       subtotal += item.lineTotal;
     }
   }
@@ -357,7 +370,7 @@ export const createCashfreeOrder = async (req, res) => {
           normalizedPromo,
           items.map((i) => [
             i.variantId,
-            i.productId || i.id,
+            i.partialBottleId || i.discoverySetId || i.productId || i.id,
             i.size_ml,
             Number(i.quantity),
           ]),
@@ -454,6 +467,24 @@ export const createCashfreeOrder = async (req, res) => {
             JSON.stringify(item.selectedProducts || []),
             item.selectedSizeMl ?? null,
             item.totalVolumeMl ?? null,
+          ]
+        );
+      } else if (item.itemType === "partial_bottle") {
+        await client.query(
+          `INSERT INTO order_items (order_id,variant_id,product_id,product_name,size_ml,variant_type,price,quantity,image_url,item_type,partial_bottle_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          [
+            order.id,
+            null,
+            null,
+            item.name,
+            item.size_ml,
+            "partial_bottle",
+            item.price,
+            item.quantity,
+            item.image_url,
+            "partial_bottle",
+            item.partialBottleId,
           ]
         );
       } else {
@@ -782,7 +813,7 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
       `SELECT variant_id AS "variantId", product_id AS "productId", product_name AS name,
               size_ml, COALESCE(variant_type, 'sample') AS variant_type,
               COALESCE(item_type, 'product') AS item_type,
-              discovery_set_id, selected_products, selected_size_ml, total_volume_ml,
+              discovery_set_id, partial_bottle_id, selected_products, selected_size_ml, total_volume_ml,
               price, quantity, image_url
        FROM order_items WHERE order_id = $1 ORDER BY variant_id NULLS LAST, id ASC`,
       [order.id]
@@ -807,6 +838,16 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
         if (item.item_type === "discovery_set" || item.variant_type === "discovery_set") {
           continue;
         }
+        if (item.item_type === "partial_bottle" || item.variant_type === "partial_bottle") {
+          if (
+            !item.partial_bottle_id ||
+            (await availablePartialBottleStock(client, item.partial_bottle_id, order.id)) <
+              item.quantity
+          ) {
+            stockAvailable = false;
+          }
+          continue;
+        }
         if (
           !item.variantId ||
           (await availableStock(client, item.variantId, order.id)) <
@@ -821,9 +862,19 @@ async function confirmCashfreePayment(cfOrderId, cfPayment, userId, res) {
 
       if (stockAvailable) {
         for (const item of validatedItems) {
-          if (item.item_type === "discovery_set" || item.variant_type === "discovery_set" || !item.variantId) {
+          if (item.item_type === "discovery_set" || item.variant_type === "discovery_set") {
             continue;
           }
+          if (item.item_type === "partial_bottle" || item.variant_type === "partial_bottle") {
+            if (item.partial_bottle_id) {
+              await client.query(
+                "UPDATE partial_bottles SET stock = stock - $1, updated_at = NOW() WHERE id = $2",
+                [item.quantity, item.partial_bottle_id]
+              );
+            }
+            continue;
+          }
+          if (!item.variantId) continue;
           await client.query(
             "UPDATE product_variants SET stock = stock - $1 WHERE id = $2",
             [item.quantity, item.variantId]

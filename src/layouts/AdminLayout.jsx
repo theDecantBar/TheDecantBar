@@ -16,6 +16,7 @@ import {
   Bell,
   User,
   Tag,
+  FlaskConical,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -25,6 +26,7 @@ const navigationItems = [
   { name: "Inventory & Alerts", path: "/admin/inventory", icon: Boxes },
   { name: "Perfume Catalog", path: "/admin/products", icon: Droplets },
   { name: "Discovery Sets", path: "/admin/discovery-sets", icon: Layers },
+  { name: "Partial Bottles", path: "/admin/partial-bottles", icon: FlaskConical },
   { name: "Offers & Promos", path: "/admin/offers", icon: Tag },
   { name: "Customer Reviews", path: "/admin/reviews", icon: MessageSquare },
 ];
