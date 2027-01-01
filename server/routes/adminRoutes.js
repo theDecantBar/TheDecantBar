@@ -48,6 +48,7 @@ import {
   addDiscoverySetOptionSizePrice,
   updateDiscoverySetOptionSizePrice,
   deleteDiscoverySetOptionSizePrice,
+  updateDiscoverySetsStorefrontStatus,
 } from "../controllers/discoverySetController.js";
 import { protect, adminOnly } from "../middleware/authMiddleware.js";
 
@@ -105,6 +106,7 @@ router.delete("/promo-codes/:id", deleteAdminPromoCode);
 
 // Discovery Sets Management
 router.get("/discovery-sets", getAdminDiscoverySets);
+router.put("/discovery-sets/storefront-status", updateDiscoverySetsStorefrontStatus);
 router.post("/discovery-sets", createDiscoverySet);
 router.put("/discovery-sets/:id", updateDiscoverySet);
 router.delete("/discovery-sets/:id", deleteDiscoverySet);

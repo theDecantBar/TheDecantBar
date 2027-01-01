@@ -46,11 +46,12 @@ export default function Login() {
   const [forgotCooldown, setForgotCooldown] = useState(0);
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
 
-  const from =
+  const rawFrom =
     location.state?.from?.pathname ||
     (typeof location.state?.from === "string" ? location.state.from : null) ||
     searchParams.get("redirect") ||
     "/account";
+  const from = rawFrom === "admin" ? "/admin" : rawFrom;
 
   // Redirect if already logged in
   useEffect(() => {

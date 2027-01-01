@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { Layers } from "lucide-react";
 import Container from "../components/ui/Container";
 import DiscoverySetCard from "../components/discovery/DiscoverySetCard";
-import { fetchDiscoverySets } from "../services/discoverySetApi";
+import { fetchDiscoverySets, fetchDiscoverySetsStatus } from "../services/discoverySetApi";
 
 export default function DiscoverySets() {
   const [sets, setSets] = useState([]);
+  const [comingSoon, setComingSoon] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -17,8 +18,14 @@ export default function DiscoverySets() {
     let active = true;
     async function load() {
       try {
-        const data = await fetchDiscoverySets();
-        if (active) setSets(Array.isArray(data) ? data : []);
+        const [data, statusInfo] = await Promise.all([
+          fetchDiscoverySets(),
+          fetchDiscoverySetsStatus(),
+        ]);
+        if (active) {
+          setSets(Array.isArray(data) ? data : []);
+          if (statusInfo) setComingSoon(Boolean(statusInfo.comingSoon));
+        }
       } catch (err) {
         if (active) setError(err.message || "Failed to load discovery sets.");
       } finally {
@@ -36,8 +43,9 @@ export default function DiscoverySets() {
       <Container className="py-10 sm:py-12 lg:py-14">
         {/* Header */}
         <div className="mb-8 sm:mb-10 text-center max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#c6a15b]/30 bg-[#c6a15b]/10 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#c6a15b] mb-3">
-            <span>Curated Collections</span>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#c6a15b]/40 bg-[#c6a15b]/10 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#e6d19a] mb-3">
+            {comingSoon && <span className="h-1.5 w-1.5 rounded-full bg-[#c6a15b] animate-pulse" />}
+            <span>{comingSoon ? "Coming Soon · Curated Collections" : "Curated Collections"}</span>
           </div>
           <h1 className="font-display text-[clamp(2rem,4.5vw,3.5rem)] leading-[1.08] text-[#f4efe6] tracking-tight">
             Discovery Sets
@@ -81,7 +89,7 @@ export default function DiscoverySets() {
         {!loading && !error && sets.length > 0 && (
           <div className="staging-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-stretch">
             {sets.map((set) => (
-              <DiscoverySetCard key={set.id} set={set} />
+              <DiscoverySetCard key={set.id} set={set} comingSoon={comingSoon} />
             ))}
           </div>
         )}

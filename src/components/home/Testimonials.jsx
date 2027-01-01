@@ -6,6 +6,7 @@ import TestimonialCard from "../ui/testimonial-card";
 import ReviewForm from "./ReviewForm";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAllReviews, fetchManageableReviewIds, submitReview, editReview, removeReview } from "../../services/reviewApi";
+import { isTokenExpired } from "../../utils/authSession";
 import "./Testimonials.css";
 
 function DeleteReviewDialog({ review, onClose, onDelete }) {
@@ -31,9 +32,11 @@ export default function Testimonials({ showBreadcrumb = false }) {
       const data = await fetchAllReviews();
       if (current !== sequence.current) return;
       setReviews(data); setError("");
-      if (token) {
+      if (token && !isTokenExpired(token)) {
         try { const ids = await fetchManageableReviewIds(token); if (current === sequence.current) setPermissions({ token, ids }); }
         catch { if (current === sequence.current) setPermissions({ token, ids: [] }); }
+      } else if (current === sequence.current) {
+        setPermissions({ token: null, ids: [] });
       }
     } catch (err) { if (current === sequence.current) setError(err.message); }
     finally { if (current === sequence.current) setLoading(false); }

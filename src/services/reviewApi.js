@@ -1,3 +1,5 @@
+import { isAuthTokenError, notifyAuthExpired } from "../utils/authSession";
+
 const API_BASE_URL = "/api/reviews";
 async function request(path = "", { token, method = "GET", body } = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -5,7 +7,14 @@ async function request(path = "", { token, method = "GET", body } = {}) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || "Unable to connect. Please try again.");
+  if (!response.ok) {
+    if (isAuthTokenError(response.status, data, Boolean(token))) {
+      notifyAuthExpired(data.message);
+    }
+    const err = new Error(data.message || "Unable to connect. Please try again.");
+    err.status = response.status;
+    throw err;
+  }
   return data;
 }
 export async function fetchAllReviews() { return (await request()).reviews || []; }

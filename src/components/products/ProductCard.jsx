@@ -6,6 +6,7 @@ import { useCart } from "../../context/CartContext";
 import { useWishlist } from "../../context/WishlistContext";
 import { SquashAddButton, WishlistButton } from "../common/MotionButtons";
 import ProductImage from "../common/ProductImage";
+import NotifyMeModal from "./NotifyMeModal";
 
 function ProductCard({ product }) {
   const shouldReduceMotion = useReducedMotion();
@@ -15,6 +16,7 @@ function ProductCard({ product }) {
   const { isWishlisted, toggleWishlist } = useWishlist();
   const wishlisted = isWishlisted(product.id);
   const [justAdded, setJustAdded] = useState(false);
+  const [notifyModalOpen, setNotifyModalOpen] = useState(false);
 
   const activeVariants = (product.variants || []).filter((v) => v.active !== false);
   const firstAvailableVariant =
@@ -24,13 +26,9 @@ function ProductCard({ product }) {
     () => firstAvailableVariant?.id ?? null
   );
 
-  const rawSelectedVariant =
-    activeVariants.find((v) => v.id === selectedVariantId) ?? firstAvailableVariant;
-
+  // Respect whichever active variant the customer explicitly selected (including sold-out sizes)
   const selectedVariant =
-    rawSelectedVariant && Number(rawSelectedVariant.stock ?? 0) <= 0 && firstAvailableVariant && Number(firstAvailableVariant.stock ?? 0) > 0
-      ? firstAvailableVariant
-      : rawSelectedVariant;
+    activeVariants.find((v) => v.id === selectedVariantId) ?? firstAvailableVariant;
 
   const isSoldOut = selectedVariant
     ? Number(selectedVariant.stock ?? 0) <= 0
@@ -252,22 +250,25 @@ function ProductCard({ product }) {
               <button
                 key={variant.id}
                 type="button"
-                disabled={variantSoldOut}
+                aria-pressed={isSelected}
+                title={variantSoldOut ? "Out of stock — click to get notified" : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (!variantSoldOut) {
-                    setSelectedVariantId(variant.id);
-                  }
+                  setSelectedVariantId(variant.id);
                 }}
-                className={`h-6.5 px-2 rounded-md border font-sans text-[11px] tracking-wide transition ${
+                className={`h-6.5 px-2 rounded-md border font-sans text-[11px] tracking-wide transition cursor-pointer ${
                   variantSoldOut
-                    ? "border-white/15 bg-white/[0.03] text-[#9a9488] opacity-75 line-through cursor-not-allowed"
+                    ? isSelected
+                      ? "border-[#c6a15b]/80 bg-[#c6a15b]/12 text-[#e6d5b2] line-through"
+                      : "border-white/15 bg-white/[0.03] text-[#9a9488] opacity-75 line-through hover:border-[#c6a15b]/45 hover:text-[#d8c08a]"
                     : isSelected
-                    ? "border-[#c6a15b] bg-[#c6a15b]/15 font-semibold text-[#f4efe6] cursor-pointer"
-                    : "border-white/12 text-[#a6a095] hover:border-white/30 hover:text-[#f4efe6] cursor-pointer"
+                    ? "border-[#c6a15b] bg-[#c6a15b]/15 font-semibold text-[#f4efe6]"
+                    : "border-white/12 text-[#a6a095] hover:border-white/30 hover:text-[#f4efe6]"
                 }`}
               >
-                {variant.size_ml}ml
+                {variant.variant_type === "full_bottle"
+                  ? `${variant.size_ml}ml Full Bottle`
+                  : `${variant.size_ml}ml`}
               </button>
             );
           })}
@@ -285,7 +286,9 @@ function ProductCard({ product }) {
             </span>
             {selectedVariant && (
               <span className="font-sans text-[10px] uppercase tracking-wider text-[#8e8a82]">
-                / {selectedVariant.size_ml}ml
+                / {selectedVariant.variant_type === "full_bottle"
+                  ? `${selectedVariant.size_ml}ml Full Bottle`
+                  : `${selectedVariant.size_ml}ml`}
               </span>
             )}
           </div>
@@ -297,13 +300,13 @@ function ProductCard({ product }) {
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  navigate(`/product/${product.id}?notify=1`);
+                  setNotifyModalOpen(true);
                 }}
-                aria-label={`Sold out. Notify me for ${product.name}`}
+                aria-label={`Sold out. Notify me for ${product.name} ${selectedVariant ? `${selectedVariant.size_ml}ml` : ""}`}
                 className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#c6a15b]/70 bg-[#c6a15b]/12 px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#e6d5b2] shadow-[0_2px_8px_rgba(198,161,91,0.12)] transition hover:border-[#c6a15b] hover:bg-[#c6a15b] hover:text-[#11110f] cursor-pointer"
               >
                 <Bell size={12} />
-                <span>Notify</span>
+                <span>Notify Me</span>
               </button>
             ) : itemQuantity > 0 ? (
               <div className="flex h-8 items-center gap-1 rounded-xl border border-[#c6a15b] bg-[#1a1916] px-1">
@@ -358,6 +361,13 @@ function ProductCard({ product }) {
           </div>
         </div>
       </div>
+
+      <NotifyMeModal
+        open={notifyModalOpen}
+        onClose={() => setNotifyModalOpen(false)}
+        product={product}
+        variant={selectedVariant}
+      />
     </motion.div>
   );
 }

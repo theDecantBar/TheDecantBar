@@ -18,7 +18,6 @@ import {
   ArrowRight,
   Bell,
   XCircle,
-  Send,
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { useCart } from "../context/CartContext";
@@ -31,6 +30,7 @@ import PerfumePyramid from "../components/product/PerfumePyramid";
 import { formatVariantLabel, normalizeVariantType } from "../utils/variantUtils";
 import ProductImage from "../components/common/ProductImage";
 import ProductReviews from "../components/product/ProductReviews";
+import NotifyMeModal from "../components/products/NotifyMeModal";
 
 const SPRAY_ESTIMATES = {
   2: "~30 sprays · ~7–10 days of wear",
@@ -111,7 +111,7 @@ function getShortDescription(rawDesc, profile, product) {
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart, showToast } = useCart();
+  const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
 
   const [product, setProduct] = useState(null);
@@ -123,9 +123,6 @@ export default function ProductDetail() {
 
   // Notify Me When In Stock State
   const [notifyModalOpen, setNotifyModalOpen] = useState(false);
-  const [notifyContact, setNotifyContact] = useState("");
-  const [notifyLoading, setNotifyLoading] = useState(false);
-  const [notifySubmitted, setNotifySubmitted] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -148,13 +145,16 @@ export default function ProductDetail() {
 
         const activeList = (data.variants || []).filter((v) => v.active !== false);
         if (activeList.length > 0) {
+          const params = new URLSearchParams(window.location.search);
+          const requestedVariantId = Number(params.get("variantId"));
+          const requestedVariant =
+            Number.isInteger(requestedVariantId) && requestedVariantId > 0
+              ? activeList.find((v) => Number(v.id) === requestedVariantId)
+              : null;
           const firstInStock = activeList.find((v) => Number(v.stock ?? 0) > 0) || activeList[0];
-          setSelectedVariant(firstInStock);
-          if (
-            new URLSearchParams(window.location.search).get("notify") === "1" &&
-            activeList.every((v) => Number(v.stock ?? 0) <= 0)
-          ) {
-            setNotifySubmitted(false);
+          const chosenVariant = requestedVariant || firstInStock;
+          setSelectedVariant(chosenVariant);
+          if (params.get("notify") === "1" && Number(chosenVariant?.stock ?? 0) <= 0) {
             setNotifyModalOpen(true);
           }
         }
@@ -188,42 +188,6 @@ export default function ProductDetail() {
 
     addToCart(product, selectedVariant, quantity);
     navigate("/checkout");
-  };
-
-  const handleNotifySubmit = async (e) => {
-    e.preventDefault();
-
-    if (!notifyContact.trim() || !product) return;
-
-    setNotifyLoading(true);
-
-    try {
-      const response = await fetch("/api/products/notify-restock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productId: product.id,
-          variantId: selectedVariant?.id,
-          contactInfo: notifyContact.trim(),
-        }),
-      });
-
-      const resData = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(resData.message || "Failed to register notification request");
-      }
-
-      if (resData.alreadySubscribed) {
-        showToast(resData.message, "info");
-      }
-      setNotifySubmitted(true);
-      setNotifyContact("");
-    } catch (err) {
-      console.error("Notify error:", err);
-      showToast("Could not register notification request. Please try again.", "error");
-    } finally {
-      setNotifyLoading(false);
-    }
   };
 
   // Luxury Skeleton Loading State (prevents pitch-black blank screen)
@@ -602,18 +566,19 @@ export default function ProductDetail() {
                         <button
                           key={variant.id}
                           type="button"
-                          disabled={variantSoldOut}
+                          aria-pressed={isSelected}
                           onClick={() => {
-                            if (!variantSoldOut) {
-                              setSelectedVariant(variant);
-                            }
+                            setSelectedVariant(variant);
+                            setQuantity(1);
                           }}
-                          className={`rounded-2xl relative flex flex-col items-center justify-center border px-2.5 py-2 text-center transition ${
+                          className={`rounded-2xl relative flex flex-col items-center justify-center border px-2.5 py-2 text-center transition cursor-pointer ${
                             variantSoldOut
-                              ? "border-white/10 bg-[#141412] text-[#7a756c] opacity-45 cursor-not-allowed"
+                              ? isSelected
+                                ? "border-[#c6a15b]/80 bg-[#c6a15b]/12 text-[#e6d5b2] shadow-[0_0_8px_rgba(198,161,91,0.15)]"
+                                : "border-white/10 bg-[#141412] text-[#8e8a82] opacity-70 hover:border-[#c6a15b]/45"
                               : isSelected
-                              ? "border-[#c6a15b] bg-[#c6a15b]/15 text-[#f4efe6] shadow-[0_0_8px_rgba(198,161,91,0.2)] cursor-pointer"
-                              : "border-white/15 bg-[#171715] text-[#c5c1b9] hover:border-[#c6a15b]/60 cursor-pointer"
+                              ? "border-[#c6a15b] bg-[#c6a15b]/15 text-[#f4efe6] shadow-[0_0_8px_rgba(198,161,91,0.2)]"
+                              : "border-white/15 bg-[#171715] text-[#c5c1b9] hover:border-[#c6a15b]/60"
                           }`}
                         >
                           <span className={`text-[10px] sm:text-[11px] font-semibold tracking-wider leading-tight ${variantSoldOut ? "line-through" : ""}`}>
@@ -636,9 +601,7 @@ export default function ProductDetail() {
                     })}
                   </div>
 
-                  <p className="mt-1.5 text-[10px] text-[#8e8a82]">
-                    *Official samples and full bottles are factory-sealed originals; decants use fine-mist glass atomizers.
-                  </p>
+                  
                 </div>
               )}
 
@@ -660,7 +623,6 @@ export default function ProductDetail() {
                   <button
                     type="button"
                     onClick={() => {
-                      setNotifySubmitted(false);
                       setNotifyModalOpen(true);
                     }}
                     className="flex h-9.5 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#c6a15b] bg-[#c6a15b] text-[11px] font-semibold uppercase tracking-[0.18em] text-[#11110f] shadow-md transition hover:bg-[#d8c08a] sm:h-10 sm:text-xs"
@@ -904,107 +866,12 @@ export default function ProductDetail() {
       />
 
       {/* Customer Restock Notification Modal */}
-      {notifyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md rounded-2xl border border-[#c6a15b]/40 bg-[#151512] p-6 shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setNotifyModalOpen(false)}
-              aria-label="Close notification dialog"
-              className="rounded-2xl absolute right-4 top-4 cursor-pointer text-[#8e8a82] hover:text-[#f4efe6]"
-            >
-              ✕
-            </button>
-
-            <div className="flex items-start gap-4">
-              <div className="shrink-0 rounded-full border border-[#c6a15b]/30 bg-[#c6a15b]/10 p-3 text-[#c6a15b]">
-                <Bell size={24} />
-              </div>
-
-              <div>
-                <h3 className="text-base font-semibold text-[#f4efe6]">
-                  Notify Me When Back in Stock
-                </h3>
-
-                <p className="mt-1 text-xs text-[#c5c1b9]">
-                  We'll send you an instant alert the moment{" "}
-                  <strong>
-                    {product.name} ({selectedVariant ? formatVariantLabel(selectedVariant.size_ml, selectedVariant.variant_type) : ""})
-                  </strong>{" "}
-                  is restocked.
-                </p>
-              </div>
-            </div>
-
-            {notifySubmitted ? (
-              <div className="mt-5 space-y-2 rounded-2xl border border-[#c6a15b]/40 bg-[#c6a15b]/10 p-4 text-center text-xs text-[#f4efe6]">
-                <Check
-                  size={28}
-                  className="mx-auto text-[#c6a15b]"
-                />
-
-                <p className="text-sm font-semibold text-[#f4efe6]">
-                  You're on the priority list!
-                </p>
-
-                <p className="text-[#c5c1b9]">
-                  We've registered your notification request and will
-                  contact you as soon as bottles are back in stock.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={() => setNotifyModalOpen(false)}
-                  className="mt-3 cursor-pointer rounded-2xl border border-[#c6a15b]/50 px-5 py-2 text-xs font-semibold text-[#c6a15b] transition hover:bg-[#c6a15b]/15"
-                >
-                  Close
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={handleNotifySubmit}
-                className="mt-5 space-y-4"
-              >
-                <div>
-                  <label className="mb-1.5 block text-xs uppercase tracking-wider text-[#8e8a82]">
-                    Email Address or WhatsApp Number
-                  </label>
-
-                  <input
-                    type="text"
-                    required
-                    value={notifyContact}
-                    onChange={(e) => setNotifyContact(e.target.value)}
-                    placeholder="e.g. yourname@gmail.com or +91 98765 43210"
-                    className="w-full rounded-2xl border border-white/20 bg-[#11110f] px-3.5 py-2.5 text-xs text-[#f4efe6] focus:outline-none focus:ring-1 focus:ring-[#c6a15b]"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setNotifyModalOpen(false)}
-                    className="cursor-pointer rounded-2xl border border-white/15 px-4 py-2 text-xs font-medium text-[#c5c1b9] transition hover:bg-white/5"
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={notifyLoading}
-                    className="flex cursor-pointer items-center gap-2 rounded-2xl bg-[#c6a15b] px-5 py-2 text-xs font-semibold text-[#11110f] transition hover:bg-[#d8c08a] disabled:opacity-50"
-                  >
-                    {notifyLoading
-                      ? "Registering..."
-                      : "Submit Alert Request"}
-                    <Send size={13} />
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+      <NotifyMeModal
+        open={notifyModalOpen}
+        onClose={() => setNotifyModalOpen(false)}
+        product={product}
+        variant={selectedVariant}
+      />
     </Container>
   );
 }

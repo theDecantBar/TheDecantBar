@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { isAuthTokenError, isTokenExpired, notifyAuthExpired } from "../../utils/authSession";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 
 const INITIAL_VISIBLE_REVIEWS = 6;
@@ -93,7 +94,7 @@ export default function ProductReviews({
       setLoading(true);
       const response = await fetch(`/api/product-reviews/${productId}`, {
         cache: "no-store",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: token && !isTokenExpired(token) ? { Authorization: `Bearer ${token}` } : {},
       });
 
       const data = await response.json();
@@ -197,6 +198,9 @@ export default function ProductReviews({
 
       const data = await response.json();
       if (!response.ok) {
+        if (isAuthTokenError(response.status, data, Boolean(token))) {
+          notifyAuthExpired(data.message);
+        }
         throw new Error(data.message || "Could not submit review.");
       }
 
@@ -257,6 +261,9 @@ export default function ProductReviews({
 
       const data = await response.json();
       if (!response.ok) {
+        if (isAuthTokenError(response.status, data, Boolean(token))) {
+          notifyAuthExpired(data.message);
+        }
         throw new Error(data.message || "Could not update review.");
       }
 
@@ -286,6 +293,9 @@ export default function ProductReviews({
 
       const data = await response.json();
       if (!response.ok) {
+        if (isAuthTokenError(response.status, data, Boolean(token))) {
+          notifyAuthExpired(data.message);
+        }
         throw new Error(data.message || "Could not delete review.");
       }
 

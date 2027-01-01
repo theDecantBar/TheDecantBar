@@ -1,3 +1,5 @@
+import { isAuthTokenError, notifyAuthExpired } from "../utils/authSession";
+
 // The Decant Bar - Admin API Client Service
 
 const getHeaders = (token) => ({
@@ -5,15 +7,24 @@ const getHeaders = (token) => ({
   Authorization: `Bearer ${token}`,
 });
 
+async function parseAdminResponse(res, fallbackMessage) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (isAuthTokenError(res.status, data, true)) {
+      notifyAuthExpired(data.message);
+    }
+    const err = new Error(data.message || fallbackMessage);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
 export async function fetchAdminStats(token) {
   const res = await fetch("/api/admin/stats", {
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load admin stats");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to load admin stats");
 }
 
 export async function fetchAdminOrders(token, { status = "All", search = "" } = {}) {
@@ -24,11 +35,7 @@ export async function fetchAdminOrders(token, { status = "All", search = "" } = 
   const res = await fetch(`/api/admin/orders?${params.toString()}`, {
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load orders");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to load orders");
 }
 
 export async function updateAdminOrderStatus(token, orderId, updateData) {
@@ -37,22 +44,14 @@ export async function updateAdminOrderStatus(token, orderId, updateData) {
     headers: getHeaders(token),
     body: JSON.stringify(updateData),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Failed to update shipment details (HTTP ${res.status})`);
-  }
-  return res.json();
+  return parseAdminResponse(res, `Failed to update shipment details (HTTP ${res.status})`);
 }
 
 export async function fetchAdminProducts(token) {
   const res = await fetch("/api/admin/products", {
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load products");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to load products");
 }
 
 export async function uploadAdminProductImage(token, base64Data, filename) {
@@ -61,11 +60,7 @@ export async function uploadAdminProductImage(token, base64Data, filename) {
     headers: getHeaders(token),
     body: JSON.stringify({ image: base64Data, filename }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to upload image");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to upload image");
 }
 
 export async function createAdminProduct(token, productData) {
@@ -74,11 +69,7 @@ export async function createAdminProduct(token, productData) {
     headers: getHeaders(token),
     body: JSON.stringify(productData),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to create fragrance");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to create fragrance");
 }
 
 export async function updateAdminProduct(token, productId, productData) {
@@ -87,11 +78,7 @@ export async function updateAdminProduct(token, productId, productData) {
     headers: getHeaders(token),
     body: JSON.stringify(productData),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update fragrance");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to update fragrance");
 }
 
 export async function deleteAdminProduct(token, productId) {
@@ -99,11 +86,7 @@ export async function deleteAdminProduct(token, productId) {
     method: "DELETE",
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to delete fragrance");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to delete fragrance");
 }
 
 export async function archiveAdminProduct(token, productId) {
@@ -111,11 +94,7 @@ export async function archiveAdminProduct(token, productId) {
     method: "PUT",
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to archive product");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to archive product");
 }
 
 export async function unarchiveAdminProduct(token, productId) {
@@ -123,11 +102,7 @@ export async function unarchiveAdminProduct(token, productId) {
     method: "PUT",
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to unarchive product");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to unarchive product");
 }
 
 export async function setAdminProductArchiveStatus(token, productId, isArchived) {
@@ -140,11 +115,7 @@ export async function fetchAdminReviews(token) {
   const res = await fetch("/api/admin/reviews", {
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load reviews");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to load reviews");
 }
 
 export async function deleteAdminReview(token, reviewId) {
@@ -152,11 +123,7 @@ export async function deleteAdminReview(token, reviewId) {
     method: "DELETE",
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to delete review");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to delete review");
 }
 
 export async function updateAdminVariantStock(token, variantId, { stock, active }) {
@@ -165,11 +132,7 @@ export async function updateAdminVariantStock(token, variantId, { stock, active 
     headers: getHeaders(token),
     body: JSON.stringify({ stock, active }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update stock quantity");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to update stock quantity");
 }
 
 export async function bulkUpdateAllAdminStock(token, stock = 10) {
@@ -178,11 +141,7 @@ export async function bulkUpdateAllAdminStock(token, stock = 10) {
     headers: getHeaders(token),
     body: JSON.stringify({ stock }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to bulk update stock");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to bulk update stock");
 }
 
 
@@ -192,11 +151,7 @@ export async function resendAdminOrderConfirmation(token, orderId) {
     method: "POST",
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to resend confirmation email");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to resend confirmation email");
 }
 
 
@@ -204,9 +159,7 @@ export async function checkAdminPayment(token, orderId) {
   const res = await fetch(`/api/admin/orders/${orderId}/check-payment`, {
     method: "POST", headers: getHeaders(token),
   });
-  const result = await res.json();
-  if (!res.ok) throw new Error(result.message || "Could not check payment.");
-  return result;
+  return parseAdminResponse(res, "Could not check payment.");
 }
 
 // ─── Shared Fragrance Note Library & Image Search ──────────────────────────────
@@ -218,11 +171,7 @@ export async function searchAdminNoteImages(token, noteName, customQuery = "") {
   const res = await fetch(`/api/admin/notes/search-images?${params.toString()}`, {
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to search images for note");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to search images for note");
 }
 
 export async function saveAdminNoteImage(token, { noteName, imageUrl, imageBase64, filename, source }) {
@@ -231,22 +180,14 @@ export async function saveAdminNoteImage(token, { noteName, imageUrl, imageBase6
     headers: getHeaders(token),
     body: JSON.stringify({ noteName, imageUrl, imageBase64, filename, source }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to save fragrance note image");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to save fragrance note image");
 }
 
 export async function fetchAdminNotes(token) {
   const res = await fetch("/api/admin/notes", {
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load shared fragrance notes");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to load shared fragrance notes");
 }
 
 // ─── Store Offers & Announcement Banner Rules ──────────────────────────────────
@@ -254,11 +195,7 @@ export async function fetchAdminOffers(token) {
   const res = await fetch("/api/admin/offers", {
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load offers settings");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to load offers settings");
 }
 
 export async function updateAdminOffers(token, payload) {
@@ -267,11 +204,7 @@ export async function updateAdminOffers(token, payload) {
     headers: getHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to save offers");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to save offers");
 }
 
 export async function fetchAdminPromoCodes(token) {
@@ -329,11 +262,7 @@ export async function initiateAdminOrderRefund(token, orderId, payload = {}) {
     headers: getHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to initiate refund");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to initiate refund");
 }
 
 export async function collectAdminCodPayment(token, orderId) {
@@ -341,11 +270,7 @@ export async function collectAdminCodPayment(token, orderId) {
     method: "POST",
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to record COD payment");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to record COD payment");
 }
 
 export async function retryAdminOrderEmailLog(token, orderId, logId) {
@@ -353,9 +278,5 @@ export async function retryAdminOrderEmailLog(token, orderId, logId) {
     method: "POST",
     headers: getHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to retry email");
-  }
-  return res.json();
+  return parseAdminResponse(res, "Failed to retry email");
 }

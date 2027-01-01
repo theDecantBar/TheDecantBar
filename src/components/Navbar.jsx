@@ -29,6 +29,7 @@ import "./Navbar.css";
 const navItems = [
   { name: "Shop", path: "/products" },
   { name: "Discovery Sets", path: "/discovery-sets" },
+  { name: "Retail Packs", path: "/retail-packs" },
   { name: "About", path: "/about" },
   { name: "Contact", path: "/contact" },
   { name: "FAQ", path: "/faq" },
@@ -43,9 +44,10 @@ export default function Navbar() {
   const activeNavIndex = location.pathname === "/" ? 0
     : location.pathname === "/products" || location.pathname === "/shop" || location.pathname.startsWith("/product/") ? 1
     : location.pathname.startsWith("/discovery-sets") ? 2
-    : location.pathname === "/about" ? 3
-    : location.pathname === "/contact" ? 4
-    : location.pathname === "/faq" || location.pathname === "/faqs" ? 5 : -1;
+    : location.pathname.startsWith("/retail-packs") ? 3
+    : location.pathname === "/about" ? 4
+    : location.pathname === "/contact" ? 5
+    : location.pathname === "/faq" || location.pathname === "/faqs" ? 6 : -1;
   const handlePillNavigation = (item, event) => {
     if (item.href === "/products" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) handleShopClick(event);
   };
@@ -350,23 +352,36 @@ export default function Navbar() {
 
                   {/* Mobile navigation links */}
                   <nav className="flex flex-col space-y-1 px-6 pb-2 pt-5">
-                    {navItems.map((item) => (
-                      <Link
-                        key={item.name}
-                        to={item.path}
-                        onClick={
-                          item.name === "Shop"
-                            ? handleShopClick
-                            : closeMobileMenu
-                        }
-                        className="group flex items-center justify-between rounded-xl px-2 py-3 text-xs font-semibold uppercase tracking-[0.22em] text-[#c5c1b9] transition-all hover:translate-x-1 hover:text-[#c6a15b]"
-                      >
-                        <span>{item.name}</span>
-                        <span className="text-[10px] text-[#c6a15b] opacity-0 transition-opacity group-hover:opacity-100">
-                          ›
-                        </span>
-                      </Link>
-                    ))}
+                    {navItems.map((item) => {
+                      const isActive =
+                        item.path === "/products"
+                          ? location.pathname === "/products" || location.pathname === "/shop" || location.pathname.startsWith("/product/")
+                          : location.pathname.startsWith(item.path);
+                      return (
+                        <Link
+                          key={item.name}
+                          to={item.path}
+                          onClick={
+                            item.name === "Shop"
+                              ? handleShopClick
+                              : closeMobileMenu
+                          }
+                          aria-current={isActive ? "page" : undefined}
+                          className={`group flex items-center justify-between rounded-xl px-2 py-3 text-xs font-semibold uppercase tracking-[0.22em] transition-all hover:translate-x-1 hover:text-[#c6a15b] ${
+                            isActive ? "text-[#c6a15b]" : "text-[#c5c1b9]"
+                          }`}
+                        >
+                          <span>{item.name}</span>
+                          <span
+                            className={`text-[10px] text-[#c6a15b] transition-opacity ${
+                              isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                            }`}
+                          >
+                            ›
+                          </span>
+                        </Link>
+                      );
+                    })}
                   </nav>
 
                   {/* Drawer footer actions */}

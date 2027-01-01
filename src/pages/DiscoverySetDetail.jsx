@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Container from "../components/ui/Container";
 import { useCart } from "../context/CartContext";
-import { fetchDiscoverySetBySlug } from "../services/discoverySetApi";
+import { fetchDiscoverySetBySlug, fetchDiscoverySetsStatus } from "../services/discoverySetApi";
 
 function formatMl(val) {
   const num = Number(val);
@@ -29,6 +29,7 @@ export default function DiscoverySetDetail() {
   const lineupRef = useRef(null);
 
   const [setData, setSetData] = useState(null);
+  const [comingSoon, setComingSoon] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedOptionKey, setSelectedOptionKey] = useState("");
@@ -53,6 +54,16 @@ export default function DiscoverySetDetail() {
     let active = true;
     async function load() {
       try {
+        const statusInfo = await fetchDiscoverySetsStatus();
+        if (!active) return;
+        const isComingSoon = Boolean(statusInfo?.comingSoon);
+        setComingSoon(isComingSoon);
+
+        if (isComingSoon) {
+          // Keep sets held cleanly while Coming Soon without loading configurator/purchase state
+          return;
+        }
+
         const data = await fetchDiscoverySetBySlug(slug);
         if (!active) return;
         setError("");
@@ -238,7 +249,7 @@ export default function DiscoverySetDetail() {
   };
 
   const handleAddToBag = () => {
-    if (!canPurchase) return;
+    if (comingSoon || !canPurchase) return;
     const chosen = products.filter((p) => selectedIds.includes(p.id));
     addDiscoverySetToCart(setData, chosen, activeOption.option_key, configuredPrice, {
       optionId: activeOption.id,
@@ -287,6 +298,48 @@ export default function DiscoverySetDetail() {
     return (
       <div className="flex min-h-[70vh] items-center justify-center bg-[#11110f]">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#c6a15b] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (comingSoon) {
+    return (
+      <div className="min-h-[75vh] bg-[#11110f] text-[#f4efe6] flex items-center">
+        <Container className="py-16 sm:py-24">
+          <div className="mx-auto max-w-xl rounded-3xl border border-[#c6a15b]/35 bg-[#151512] p-8 sm:p-12 text-center shadow-[0_24px_60px_rgba(0,0,0,0.6)]">
+            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-[#c6a15b]/55 bg-[#c6a15b]/10 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#e6d19a]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#c6a15b] animate-pulse" />
+              <span>Coming Soon</span>
+            </div>
+
+            <div className="mx-auto mt-6 flex h-14 w-14 items-center justify-center rounded-full border border-[#c6a15b]/30 bg-[#c6a15b]/10 text-[#c6a15b]">
+              <Layers size={26} strokeWidth={1.6} />
+            </div>
+
+            <h1 className="mt-5 font-display text-3xl sm:text-4xl text-[#f4efe6]">
+              Discovery Sets Are Launching Soon
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-[#a8a093]">
+              We&apos;re putting the finishing touches on our curated fragrance flights. All sets remain preserved and will be available to explore and order shortly.
+            </p>
+
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                to="/discovery-sets"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl border border-[#c6a15b] bg-[#c6a15b] px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#11110f] transition hover:bg-[#d8c08a]"
+              >
+                <ArrowLeft size={14} />
+                Back to Discovery Sets
+              </Link>
+              <Link
+                to="/products"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.03] px-6 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#f4efe6] transition hover:border-[#c6a15b]/60 hover:text-[#d8c08a]"
+              >
+                Browse Decants
+              </Link>
+            </div>
+          </div>
+        </Container>
       </div>
     );
   }

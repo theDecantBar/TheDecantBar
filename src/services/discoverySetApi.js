@@ -1,3 +1,5 @@
+import { isAuthTokenError, notifyAuthExpired } from "../utils/authSession";
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 const authHeaders = (token) => ({
@@ -5,15 +7,38 @@ const authHeaders = (token) => ({
   Authorization: `Bearer ${token}`,
 });
 
+async function parseAdminRes(res, fallbackMessage) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (isAuthTokenError(res.status, data, true)) {
+      notifyAuthExpired(data.message);
+    }
+    const err = new Error(data.message || fallbackMessage);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
 // ─── Public Storefront APIs ───────────────────────────────────────────────────
+
+export async function fetchDiscoverySetsStatus() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/discovery-sets/status`);
+    if (!res.ok) {
+      return { status: "coming_soon", comingSoon: true };
+    }
+    const data = await res.json();
+    const status = data?.status === "active" ? "active" : "coming_soon";
+    return { status, comingSoon: status === "coming_soon" };
+  } catch {
+    return { status: "coming_soon", comingSoon: true };
+  }
+}
 
 export async function fetchDiscoverySets() {
   const res = await fetch(`${API_BASE_URL}/discovery-sets`);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load discovery sets");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to load discovery sets");
 }
 
 export async function fetchDiscoverySetBySlug(slug) {
@@ -33,11 +58,7 @@ export async function fetchAdminDiscoverySets(token) {
   const res = await fetch(`${API_BASE_URL}/admin/discovery-sets`, {
     headers: authHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to load discovery sets");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to load discovery sets");
 }
 
 export async function createAdminDiscoverySet(token, payload) {
@@ -46,11 +67,7 @@ export async function createAdminDiscoverySet(token, payload) {
     headers: authHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to create discovery set");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to create discovery set");
 }
 
 export async function updateAdminDiscoverySet(token, id, payload) {
@@ -59,11 +76,7 @@ export async function updateAdminDiscoverySet(token, id, payload) {
     headers: authHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update discovery set");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to update discovery set");
 }
 
 export async function deleteAdminDiscoverySet(token, id) {
@@ -71,11 +84,7 @@ export async function deleteAdminDiscoverySet(token, id) {
     method: "DELETE",
     headers: authHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to delete discovery set");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to delete discovery set");
 }
 
 export async function addProductToAdminDiscoverySet(token, setId, productId) {
@@ -84,11 +93,7 @@ export async function addProductToAdminDiscoverySet(token, setId, productId) {
     headers: authHeaders(token),
     body: JSON.stringify({ productId }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to add perfume to set");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to add perfume to set");
 }
 
 export async function removeProductFromAdminDiscoverySet(token, setId, productId) {
@@ -96,11 +101,7 @@ export async function removeProductFromAdminDiscoverySet(token, setId, productId
     method: "DELETE",
     headers: authHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to remove perfume from set");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to remove perfume from set");
 }
 
 export async function reorderAdminDiscoverySetProducts(token, setId, productIds) {
@@ -109,11 +110,7 @@ export async function reorderAdminDiscoverySetProducts(token, setId, productIds)
     headers: authHeaders(token),
     body: JSON.stringify({ productIds }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to reorder perfumes");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to reorder perfumes");
 }
 
 // ─── Admin Discovery Set Sizes, Options & Pricing Matrix APIs ─────────────────
@@ -124,11 +121,7 @@ export async function addAdminDiscoverySetSize(token, setId, payload) {
     headers: authHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to add size variant");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to add size variant");
 }
 
 export async function updateAdminDiscoverySetSize(token, setId, sizeId, payload) {
@@ -137,11 +130,7 @@ export async function updateAdminDiscoverySetSize(token, setId, sizeId, payload)
     headers: authHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update size variant");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to update size variant");
 }
 
 export async function deleteAdminDiscoverySetSize(token, setId, sizeId) {
@@ -149,11 +138,7 @@ export async function deleteAdminDiscoverySetSize(token, setId, sizeId) {
     method: "DELETE",
     headers: authHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to delete size variant");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to delete size variant");
 }
 
 export async function addAdminDiscoverySetOption(token, setId, payload) {
@@ -162,11 +147,7 @@ export async function addAdminDiscoverySetOption(token, setId, payload) {
     headers: authHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to add selection option");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to add selection option");
 }
 
 export async function updateAdminDiscoverySetOption(token, setId, optionId, payload) {
@@ -175,11 +156,7 @@ export async function updateAdminDiscoverySetOption(token, setId, optionId, payl
     headers: authHeaders(token),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update selection option");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to update selection option");
 }
 
 export async function deleteAdminDiscoverySetOption(token, setId, optionId) {
@@ -187,11 +164,7 @@ export async function deleteAdminDiscoverySetOption(token, setId, optionId) {
     method: "DELETE",
     headers: authHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to delete selection option");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to delete selection option");
 }
 
 export async function saveAdminDiscoverySetPricingMatrix(token, setId, entries) {
@@ -200,11 +173,7 @@ export async function saveAdminDiscoverySetPricingMatrix(token, setId, entries) 
     headers: authHeaders(token),
     body: JSON.stringify({ entries }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to save pricing matrix");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to save pricing matrix");
 }
 
 // ─── Quantity-Wise Size & Price APIs ──────────────────────────────────────────
@@ -215,11 +184,7 @@ export async function addOptionSizePrice(token, setId, optionId, { volume_ml, pr
     headers: authHeaders(token),
     body: JSON.stringify({ volume_ml, price }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to add size variant");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to add size variant");
 }
 
 export async function updateOptionSizePrice(token, setId, optionId, pricingId, { volume_ml, price }) {
@@ -228,11 +193,7 @@ export async function updateOptionSizePrice(token, setId, optionId, pricingId, {
     headers: authHeaders(token),
     body: JSON.stringify({ volume_ml, price }),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update size variant");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to update size variant");
 }
 
 export async function deleteOptionSizePrice(token, setId, optionId, pricingId) {
@@ -240,9 +201,14 @@ export async function deleteOptionSizePrice(token, setId, optionId, pricingId) {
     method: "DELETE",
     headers: authHeaders(token),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to remove size variant");
-  }
-  return res.json();
+  return parseAdminRes(res, "Failed to remove size variant");
+}
+
+export async function updateAdminDiscoverySetsStatus(token, status) {
+  const res = await fetch(`${API_BASE_URL}/admin/discovery-sets/storefront-status`, {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: JSON.stringify({ status }),
+  });
+  return parseAdminRes(res, "Failed to update Discovery Sets storefront status");
 }

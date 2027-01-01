@@ -1,19 +1,30 @@
+import { isAuthTokenError, notifyAuthExpired } from "../utils/authSession";
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 /**
  * Safely parse HTTP response and handle non-JSON (e.g. HTML 404/500/proxy errors)
  * to avoid "Unexpected token '<', '<!DOCTYPE' is not valid JSON" errors in the browser.
  */
-async function handleApiResponse(response, defaultErrorMsg = "Request failed.") {
+async function handleApiResponse(
+  response,
+  defaultErrorMsg = "Request failed.",
+  { isAuthenticated = false } = {}
+) {
   const contentType = response.headers.get("content-type") || "";
 
   if (!contentType.includes("application/json")) {
     // Non-JSON response (e.g. HTML 404/502/500 or plain text)
     await response.text().catch(() => "");
     if (!response.ok) {
-      throw new Error(
+      if (isAuthenticated && response.status === 401) {
+        notifyAuthExpired();
+      }
+      const err = new Error(
         `Server returned ${response.status} (${response.statusText || "Error"}). Please verify that the backend API server is running.`
       );
+      err.status = response.status;
+      throw err;
     }
     throw new Error("Unexpected non-JSON response from server.");
   }
@@ -27,6 +38,9 @@ async function handleApiResponse(response, defaultErrorMsg = "Request failed.") 
 
   if (!response.ok) {
     const errorMsg = data?.message || data?.error || defaultErrorMsg;
+    if (isAuthTokenError(response.status, data, isAuthenticated)) {
+      notifyAuthExpired(errorMsg);
+    }
     const err = new Error(errorMsg);
     err.status = response.status;
     err.data = data;
@@ -73,7 +87,9 @@ export async function getProfile(token) {
     },
   });
 
-  return handleApiResponse(response, "Failed to retrieve profile.");
+  return handleApiResponse(response, "Failed to retrieve profile.", {
+    isAuthenticated: Boolean(token),
+  });
 }
 
 export async function updateProfile(profileData, token) {
@@ -86,7 +102,9 @@ export async function updateProfile(profileData, token) {
     body: JSON.stringify(profileData),
   });
 
-  return handleApiResponse(response, "Failed to update profile.");
+  return handleApiResponse(response, "Failed to update profile.", {
+    isAuthenticated: Boolean(token),
+  });
 }
 
 export async function changePassword(passwordData, token) {
@@ -99,7 +117,9 @@ export async function changePassword(passwordData, token) {
     body: JSON.stringify(passwordData),
   });
 
-  return handleApiResponse(response, "Failed to change password.");
+  return handleApiResponse(response, "Failed to change password.", {
+    isAuthenticated: Boolean(token),
+  });
 }
 
 export async function createCashfreeOrderApi(payload, token = null) {
@@ -114,7 +134,9 @@ export async function createCashfreeOrderApi(payload, token = null) {
     body: JSON.stringify(payload),
   });
 
-  return handleApiResponse(response, "Failed to initiate online payment.");
+  return handleApiResponse(response, "Failed to initiate online payment.", {
+    isAuthenticated: Boolean(token),
+  });
 }
 
 export async function retrySavedPayment(id, token, options = {}) {
@@ -126,7 +148,9 @@ export async function retrySavedPayment(id, token, options = {}) {
     },
     body: JSON.stringify(options),
   });
-  return handleApiResponse(response, "Unable to check payment.");
+  return handleApiResponse(response, "Unable to check payment.", {
+    isAuthenticated: Boolean(token),
+  });
 }
 
 export async function verifyPaymentAndPlaceOrder(orderData, token = null) {
@@ -141,7 +165,9 @@ export async function verifyPaymentAndPlaceOrder(orderData, token = null) {
     body: JSON.stringify(orderData),
   });
 
-  return handleApiResponse(response, "Failed to confirm payment and place order.");
+  return handleApiResponse(response, "Failed to confirm payment and place order.", {
+    isAuthenticated: Boolean(token),
+  });
 }
 
 export const placeOrder = async (orderData, token = null) => {
@@ -155,7 +181,9 @@ export async function fetchMyOrders(token) {
     },
   });
 
-  return handleApiResponse(response, "Failed to load order history.");
+  return handleApiResponse(response, "Failed to load order history.", {
+    isAuthenticated: Boolean(token),
+  });
 }
 
 export async function sendSignupOtpApi(email) {

@@ -13,6 +13,7 @@ const Products = lazy(() => import("./pages/products/Products"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail"));
 const DiscoverySets = lazy(() => import("./pages/DiscoverySets"));
 const DiscoverySetDetail = lazy(() => import("./pages/DiscoverySetDetail"));
+const RetailPacks = lazy(() => import("./pages/RetailPacks"));
 const Cart = lazy(() => import("./pages/Cart"));
 const Wishlist = lazy(() => import("./pages/Wishlist"));
 const Checkout = lazy(() => import("./pages/Checkout"));
@@ -85,6 +86,7 @@ export default function App() {
               <Route path="/shop" element={<Products />} />
               <Route path="/discovery-sets" element={<DiscoverySets />} />
               <Route path="/discovery-sets/:slug" element={<DiscoverySetDetail />} />
+              <Route path="/retail-packs" element={<RetailPacks />} />
               <Route path="product/:id" element={<ProductDetail />} />
               <Route path="cart" element={<Cart />} />
               <Route path="wishlist" element={<Wishlist />} />
